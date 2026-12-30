@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 const root=new URL('../',import.meta.url);
 const source=ts.transpileModule(await readFile(new URL('src/lib/carte.ts',root),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
-const {buildIndex,placesIn,districtsIn,playerMap,peopleOfPlace,peopleOfDistrict,properNames}=await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+const {buildIndex,placesIn,districtsIn,playerMap,withPoints,pointId,peopleOfPlace,peopleOfDistrict,properNames}=await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 const map=JSON.parse(await readFile(new URL('src/lib/carte-lieux.json',root),'utf8'));
 let count=0;
 const fiche=(type,name,location='',description='')=>({id:`f${++count}`,type,name,location,description,subtitle:'',summary:'',published:true,version:1});
@@ -69,6 +69,18 @@ test('un lieu n’est nommé que par une fiche visible ou un PNJ rencontré',()=
   assert.deepEqual(playerMap(buildIndex([rencontre,cache,fiche('place','Maison Aster')],map),map).places.map(place=>place.id).sort(),['aster','pic']);
   const masque=playerMap(buildIndex([{...fiche('place','Une façade close'),mapPlace:'retours'}],map),map).places;
   assert.deepEqual(masque.map(place=>[place.name,place.text]),[['Une façade close','']]);
+});
+
+test('une maison nommée par le MJ devient un lieu avec ses PNJ',()=>{
+  const planque={...fiche('place','Planque du Syndicat'),id:'abc',mapPlace:null,mapPoint:'-120.5,33,vieille'};
+  const brek={...fiche('npc','Brek','Vieille Ville'),mapPlace:'f-abc',onMap:true};
+  const plan=withPoints(map,[planque,brek]),index=buildIndex([planque,brek],plan);
+  assert.equal(plan.places.length,map.places.length+1);assert.equal(index.placeByFiche.get('abc'),pointId(planque));
+  assert.deepEqual(placesOf(index,'Brek'),['f-abc']);
+  assert.deepEqual(playerMap(index,plan).places.map(place=>[place.name,place.point.x]),[['Planque du Syndicat',-120.5]]);
+  const cache=withPoints(map,[brek]);
+  assert.deepEqual(placesOf(buildIndex([brek],cache),'Brek'),[],'le lieu caché ne se voit pas à travers son PNJ');
+  assert.equal(withPoints(map,[{...planque,mapPoint:'1,2,ailleurs'}]).places.length,map.places.length);
 });
 
 test('la carte publiée correspond à la liste des lieux',async()=>{

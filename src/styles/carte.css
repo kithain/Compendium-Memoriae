@@ -43,6 +43,7 @@
 .reveal-levels button:hover { background: #456c7517; }
 .reveal-levels button[aria-pressed=true] { background: #234c5b; color: #f4f8f6; }
 .reveal-levels button:focus-visible { outline: 2px solid #285f89; outline-offset: -3px; }
+.journal-page .reveal-place { margin-top: 12px; border-color: #a8bdc4; color: #315565; }
 .secret-passage { margin: 12px 0; padding: 10px 14px; background: #e9ddc6; color: #40321c; border-radius: 4px; }
 .reveal-box .publish-choice + .field-label { margin-top: 18px; }
 .secret-passage .structured-content, .secret-passage .structured-content > * { min-height: 0; margin-block: 4px 0; }

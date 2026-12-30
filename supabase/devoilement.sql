@@ -16,6 +16,9 @@ alter table compendium.fiches add column if not exists on_map boolean not null d
 -- null: deduced by the GM's browser; '': no building; 'pic': this building; 'pic:in': inside it.
 alter table compendium.fiches add column if not exists map_place text check (map_place ~ '^([a-z0-9-]{1,40}(:in)?)?$');
 
+-- A place added by the GM on the model: 'x,z,district'. Its place id is 'f-' followed by the fiche id.
+alter table compendium.fiches add column if not exists map_point text check (map_point ~ '^-?[0-9]{1,4}(\.[0-9])?,-?[0-9]{1,4}(\.[0-9])?,[a-z]{1,20}$');
+
 -- Removes [MJ]...[/MJ], also as written by the visual editor (\[MJ\]). An unclosed passage hides the rest; crossed markers hide the whole field.
 create or replace function compendium.player_text(p_text text) returns text
 language plpgsql immutable set search_path='' as $$
@@ -39,7 +42,7 @@ declare
 begin
   if p_mj then
     return result||jsonb_build_object('reveal',f.reveal,'knownName',f.known_name,
-      'glimpseImage',f.glimpse_image,'onMap',f.on_map,'mapPlace',f.map_place);
+      'glimpseImage',f.glimpse_image,'onMap',f.on_map,'mapPlace',f.map_place,'mapPoint',f.map_point);
   end if;
   -- « Ursula, dévote de Nyx » devient « Ursula » tant que la fiche n'est qu'un aperçu.
   result:=result||jsonb_build_object(
@@ -51,7 +54,8 @@ begin
     'description',case when complete then compendium.player_text(f.description) else '' end,
     'imagePath',case when complete or f.glimpse_image then f.image_path end,
     'reveal',f.reveal,'onMap',f.type='npc' and f.on_map,
-    'mapPlace',case when mapped then f.map_place end);
+    'mapPlace',case when mapped then f.map_place end,
+    'mapPoint',case when f.type='place' then f.map_point end);
   if result ? 'attachments' and not complete then result:=result||jsonb_build_object('attachments','[]'::jsonb); end if;
   return result;
 end;
@@ -116,6 +120,7 @@ begin
     or (p_fiche ? 'glimpseImage' and jsonb_typeof(p_fiche->'glimpseImage') is distinct from 'boolean')
     or (p_fiche ? 'onMap' and jsonb_typeof(p_fiche->'onMap') is distinct from 'boolean')
     or (p_fiche ? 'mapPlace' and (jsonb_typeof(p_fiche->'mapPlace') not in ('string','null') or p_fiche->>'mapPlace' !~ '^([a-z0-9-]{1,40}(:in)?)?$'))
+    or (p_fiche ? 'mapPoint' and (jsonb_typeof(p_fiche->'mapPoint') not in ('string','null') or p_fiche->>'mapPoint' !~ '^-?[0-9]{1,4}(\.[0-9])?,-?[0-9]{1,4}(\.[0-9])?,[a-z]{1,20}$'))
   then raise exception 'Réglage de dévoilement invalide' using errcode='22023'; end if;
   if p_attachment_ids is null then result:=public.cm_save_fiche(p_campaign,p_id,p_expected_version,p_fiche);
   else result:=public.cm_save_fiche_with_attachments(p_campaign,p_id,p_expected_version,p_fiche,p_attachment_ids); end if;
@@ -125,7 +130,8 @@ begin
     known_name=case when p_fiche ? 'knownName' then trim(p_fiche->>'knownName') else known_name end,
     glimpse_image=case when p_fiche ? 'glimpseImage' then (p_fiche->>'glimpseImage')::boolean else glimpse_image end,
     on_map=case when p_fiche ? 'onMap' then (p_fiche->>'onMap')::boolean else on_map end,
-    map_place=case when p_fiche ? 'mapPlace' then p_fiche->>'mapPlace' else map_place end
+    map_place=case when p_fiche ? 'mapPlace' then p_fiche->>'mapPlace' else map_place end,
+    map_point=case when p_fiche ? 'mapPoint' then p_fiche->>'mapPoint' else map_point end
     where campaign_id=p_campaign and id=saved_id returning * into f;
   return jsonb_build_object('fiche',compendium.fiche_view(f,true));
 end;

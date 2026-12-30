@@ -1,7 +1,9 @@
 import type {Fiche} from './fiches';
 
 /** Lieux de la maquette, générés par `output/valombre-3d/js/assembler.mjs`. */
-export type MapPlace={id:string;district:string;name:string;text:string;proposal:number};
+export type MapPlace={id:string;district:string;name:string;text:string;proposal:number;
+  /** Position d'un lieu ajouté par le MJ, absent de la maquette d'origine. */
+  point?:{x:number;z:number}};
 export type MapDistrict={id:string;name:string};
 export type MapData={districts:MapDistrict[];places:MapPlace[]};
 export type MapTarget={kind:'place'|'zone';id:string};
@@ -57,6 +59,19 @@ export function properNames(name:string):string[]{
 const escape=(value:string)=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const names=(text:string,word:string)=>new RegExp(`(?<![\\p{L}-])${escape(word)}(?![\\p{L}-])`,'u').test(text);
 
+/** Identifiant de lieu d'une fiche placée par le MJ sur une maison. */
+export const pointId=(fiche:Fiche)=>`f-${fiche.id}`;
+/** Ajoute à la maquette les maisons nommées par le MJ. Un joueur ne reçoit que celles des fiches visibles. */
+export function withPoints(map:MapData,fiches:Fiche[]):MapData{
+  const added=fiches.flatMap((fiche):MapPlace[]=>{
+    if(fiche.type!=='place'||!fiche.mapPoint)return [];
+    const [x,z,district]=fiche.mapPoint.split(',');
+    if(!Number.isFinite(+x)||!Number.isFinite(+z)||!map.districts.some(zone=>zone.id===district))return [];
+    return [{id:pointId(fiche),district,name:fiche.name,text:'',proposal:0,point:{x:+x,z:+z}}];
+  });
+  return added.length?{...map,places:[...map.places,...added]}:map;
+}
+
 export type PersonLink={fiche:Fiche;places:string[];districts:string[];guessed:boolean};
 export type MapIndex={
   ficheByPlace:Map<string,Fiche>;
@@ -75,9 +90,10 @@ export function buildIndex(fiches:Fiche[],map:MapData):MapIndex{
   const link=(id:string,fiche:Fiche|undefined)=>{
     if(fiche&&!placeByFiche.has(fiche.id)&&!ficheByPlace.has(id)){ficheByPlace.set(id,fiche);placeByFiche.set(fiche.id,id);}
   };
+  for(const fiche of fiches)if(map.places.some(place=>place.point&&place.id===pointId(fiche)))link(pointId(fiche),fiche);
   // Le lien enregistré par le MJ passe avant le nom, qui peut être masqué aux joueurs.
   for(const fiche of fiches)if(fiche.type==='place'&&fiche.mapPlace&&map.places.some(place=>place.id===fiche.mapPlace))link(fiche.mapPlace,fiche);
-  const unlinked=fiches.filter(fiche=>fiche.mapPlace==null);
+  const unlinked=fiches.filter(fiche=>fiche.mapPlace==null&&!placeByFiche.has(fiche.id));
   for(const place of map.places)link(place.id,ficheOfPlace(place,unlinked));
   const npcs=fiches.filter(fiche=>fiche.type==='npc');
   const counts=new Map<string,number>();

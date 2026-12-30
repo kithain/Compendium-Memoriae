@@ -96,10 +96,18 @@ for(const attachments of [false,true])test(`Dévoilement progressif, ${attachmen
       assert.deepEqual(strip(await list()),strip(preview));
       await denied(asPlayer());
     });
+    await t.test('un lieu placé sur la carte suit la visibilité de sa fiche',async()=>{
+      await as(1);let lieu=(await save({...data({type:'place',name:'Planque',published:false}),mapPoint:'-120.5,33,vieille'})).fiche;
+      assert.equal(lieu.mapPoint,'-120.5,33,vieille');
+      await as(3);assert.ok(!(await list()).fiches.some(item=>item.id===lieu.id));
+      await as(1);lieu=(await save(data({type:'place',name:'Planque'}),lieu.id,lieu.version)).fiche;
+      await as(3);assert.equal((await get(lieu.id)).fiche.mapPoint,'-120.5,33,vieille');
+      await as(1);assert.equal((await save({...data({type:'place',name:'Planque'}),mapPoint:null},lieu.id,lieu.version)).fiche.mapPoint,null);
+    });
     await t.test('seul le MJ règle le dévoilement, avec des valeurs valides',async()=>{
       await as(3);await denied(save(data(),fiche.id,fiche.version));
       await as(1);
-      for(const bad of [{reveal:'tout'},{reveal:null},{onMap:'oui'},{mapPlace:'../x'},{knownName:3}])await denied(save({...data(),...bad},fiche.id,fiche.version),'22023');
+      for(const bad of [{reveal:'tout'},{reveal:null},{onMap:'oui'},{mapPlace:'../x'},{mapPoint:'1,2'},{mapPoint:'1,2,vieille;'},{mapPoint:3},{knownName:3}])await denied(save({...data(),...bad},fiche.id,fiche.version),'22023');
       await denied(save(data(),fiche.id,fiche.version-1),'40001');
       await as(null);await denied(list());
     });

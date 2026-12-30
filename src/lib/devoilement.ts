@@ -2,7 +2,9 @@ import type {Fiche,FicheDraft} from './fiches';
 
 export type RevealLevel='hidden'|'glimpse'|'full';
 /** Réglages lus et enregistrés par le MJ. Absents tant que supabase/devoilement.sql n'est pas installé. */
-export type RevealFields={reveal?:'glimpse'|'full';knownName?:string;glimpseImage?:boolean;onMap?:boolean;mapPlace?:string|null};
+export type RevealFields={reveal?:'glimpse'|'full';knownName?:string;glimpseImage?:boolean;onMap?:boolean;mapPlace?:string|null;
+  /** « x,z,quartier » d'un lieu ajouté par le MJ sur la maquette. */
+  mapPoint?:string|null};
 
 export const levelOf=(fiche:Pick<FicheDraft,'published'|'reveal'>):RevealLevel=>!fiche.published?'hidden':fiche.reveal??'full';
 export const levelPatch=(level:RevealLevel)=>level==='hidden'?{published:false}:{published:true,reveal:level};
@@ -23,7 +25,7 @@ export function meetPatch(fiche:Pick<FicheDraft,'published'|'reveal'|'knownName'
   return met&&levelOf(fiche)==='hidden'?{onMap:true,published:true,reveal:'glimpse',...(fiche.knownName?.trim()?{}:{glimpseImage:true})}:{onMap:met};
 }
 export function revealFields(fiche:Fiche):RevealFields{
-  return fiche.reveal===undefined?{}:{reveal:fiche.reveal,knownName:fiche.knownName??'',glimpseImage:fiche.glimpseImage??false,onMap:fiche.onMap??false,mapPlace:fiche.mapPlace??null};
+  return fiche.reveal===undefined?{}:{reveal:fiche.reveal,knownName:fiche.knownName??'',glimpseImage:fiche.glimpseImage??false,onMap:fiche.onMap??false,mapPlace:fiche.mapPlace??null,...(fiche.mapPoint===undefined?{}:{mapPoint:fiche.mapPoint})};
 }
 
 // L'éditeur visuel écrit \[MJ\] : les deux formes comptent, comme côté serveur.

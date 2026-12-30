@@ -9,7 +9,7 @@ import type { Annotation, Fiche, FicheDraft, FicheType } from './lib/fiches';
 import { emptyFiche, ficheTypes, isFicheType } from './lib/fiches';
 import { loreCategories } from './lib/lore';
 import carteLieux from './lib/carte-lieux.json';
-import { buildIndex, onPlayerMap, playerMap, type MapData, type MapTarget } from './lib/carte';
+import { buildIndex, onPlayerMap, playerMap, pointId, withPoints, type MapData, type MapTarget } from './lib/carte';
 import CarteView from './components/CarteView';
 import { DistrictPanel, PlaceLinks, PlaceWithoutFiche, WalkButton, WhereToFind } from './components/CartePanels';
 import { GMText, LevelChoice, PeopleRoster, RevealControls, type RevealPatch } from './components/Devoilement';
@@ -72,6 +72,8 @@ export default function Compendium({
 }: CompendiumProps) {
   const [view, setView] = useState<'carte' | 'fiches'>('carte');
   const [mapTarget, setMapTarget] = useState<MapTarget | null>(null);
+  // Choix d'une maison sur la maquette, pour un nouveau lieu ou une fiche existante.
+  const [placing, setPlacing] = useState<{ fiche: Fiche | null } | null>(null);
   const [roster, setRoster] = useState(false);
   const [walk, setWalk] = useState<{ id: string; request: number } | null>(null);
   const [type, setType] = useState<FicheType>('place');
@@ -135,10 +137,11 @@ export default function Compendium({
   const selected = id ? collection.find(fiche => fiche.id === id) ?? null : onMap ? null : collection[0] ?? null;
   // Fiches reçues avec leurs réglages : supabase/devoilement.sql est installé.
   const revealReady = fiches.some(fiche => fiche.reveal !== undefined);
-  const mapIndex = useMemo(() => buildIndex(
-    trash ? [] : fiches.filter(fiche => !fiche.deletedAt && (!playerView || fiche.published && onPlayerMap(fiche))), mapData,
-  ), [fiches, playerView, trash]);
-  const shownMap = useMemo(() => playerView ? playerMap(mapIndex, mapData) : mapData, [mapIndex, playerView]);
+  const pointReady = fiches.some(fiche => fiche.mapPoint !== undefined);
+  const mapFiches = useMemo(() => trash ? [] : fiches.filter(fiche => !fiche.deletedAt && (!playerView || fiche.published && onPlayerMap(fiche))), [fiches, playerView, trash]);
+  const fullMap = useMemo(() => withPoints(mapData, mapFiches), [mapFiches]);
+  const mapIndex = useMemo(() => buildIndex(mapFiches, fullMap), [mapFiches, fullMap]);
+  const shownMap = useMemo(() => playerView ? playerMap(mapIndex, fullMap) : fullMap, [mapIndex, fullMap, playerView]);
   const mapPlace = mapTarget?.kind === 'place' ? shownMap.places.find(place => place.id === mapTarget.id) ?? null : null;
   const selectedPlace = selected ? shownMap.places.find(place => place.id === mapIndex.placeByFiche.get(selected.id)) ?? null : null;
   const panelOpen = !onMap || !!draft || !!selected || !!mapTarget || roster;
@@ -357,7 +360,7 @@ export default function Compendium({
   }
 
   function closePanel() {
-    guard(() => { setMapTarget(null); setRoster(false); setId(null); closeEditor(); resetNote(); });
+    guard(() => { setMapTarget(null); setPlacing(null); setRoster(false); setId(null); closeEditor(); resetNote(); });
   }
 
   // La maquette ne change de lieu qu'après cette garde : un texte en cours n'est jamais perdu.
@@ -366,14 +369,15 @@ export default function Compendium({
     guard(() => {
       const fiche = target.kind === 'place' ? mapIndex.ficheByPlace.get(target.id) : undefined;
       setView('carte'); setTrash(false); setQuery(''); setType('place');
-      setMapTarget(target); setRoster(false); setId(fiche?.id ?? null); closeEditor(); resetNote();
+      if (placing) toast('Ce lieu a déjà un nom. Sa fiche est ouverte.');
+      setMapTarget(target); setPlacing(null); setRoster(false); setId(fiche?.id ?? null); closeEditor(); resetNote();
     });
   }
 
   function openFiche(fiche: Fiche) {
     guard(() => {
       const link = mapIndex.people.find(item => item.fiche.id === fiche.id);
-      setType(fiche.type); setId(fiche.id); setRoster(false); setQuery(''); closeEditor(); resetNote();
+      setType(fiche.type); setId(fiche.id); setPlacing(null); setRoster(false); setQuery(''); closeEditor(); resetNote();
       if (onMap && link && !link.places.includes(mapTarget?.id ?? '')) {
         if (link.places.length) setMapTarget({ kind: 'place', id: link.places[0] });
         else if (link.districts.length && !(mapTarget?.kind === 'zone' && link.districts.includes(mapTarget.id))) {
@@ -381,6 +385,28 @@ export default function Compendium({
         }
       }
     });
+  }
+
+  function choosePlace(fiche: Fiche | null) {
+    if (!pointReady) { toast.error('Exécutez de nouveau supabase/devoilement.sql pour placer des lieux.'); return; }
+    guard(() => {
+      setView('carte'); setType('place'); setMapTarget(null); setId(null); setRoster(false); setQuery('');
+      closeEditor(); resetNote(); setPlacing({ fiche });
+    });
+  }
+
+  function placeHouse(point: string | null) {
+    if (!placing || busy) return;
+    const target = placing.fiche;
+    setPlacing(null);
+    if (target) {
+      setType('place'); setId(target.id);
+      const current = mapIndex.placeByFiche.get(target.id);
+      if (current) setMapTarget({ kind: 'place', id: current });
+      if (point) void patchFiche(target, { mapPoint: point, mapPlace: null });
+    } else if (point) {
+      start({ type: 'place', mapPoint: point, location: mapData.districts.find(zone => zone.id === point.split(',')[2])?.name ?? '' });
+    }
   }
 
   function openPerson(ficheId: string) {
@@ -400,8 +426,9 @@ export default function Compendium({
         target.attachments?.length ? target.attachments.map(file => file.id) : undefined);
       if (!mounted.current || lifecycle.current !== generation || apiRef.current !== currentApi) return;
       setFiches(previous => previous.map(fiche => fiche.id === result.id ? result : fiche));
-      if (patch.mapPlace && onMap) setMapTarget({ kind: 'place', id: patch.mapPlace.split(':')[0] });
-      toast.success(patch.mapPlace !== undefined ? 'Bâtiment enregistré.'
+      if (onMap && patch.mapPoint) setMapTarget({ kind: 'place', id: pointId(result) });
+      else if (onMap && patch.mapPlace) setMapTarget({ kind: 'place', id: patch.mapPlace.split(':')[0] });
+      toast.success(patch.mapPlace !== undefined || patch.mapPoint ? 'Bâtiment enregistré.'
         : patch.onMap !== undefined ? result.onMap ? `${result.name} est sur la carte${result.published ? '.' : ', mais sa fiche reste cachée aux joueurs.'}` : `${result.name} n’est plus sur la carte.`
         : `${result.name} : ${levelLabels[levelOf(result)].toLocaleLowerCase('fr')}.`);
     } catch (cause) {
@@ -416,7 +443,7 @@ export default function Compendium({
   function start(prefill?: Partial<FicheDraft>) {
     guard(() => {
       discardPending(ficheFiles,base?.attachments??[]);
-      const fresh = { ...emptyFiche(type), ...(revealReady ? { reveal: 'glimpse' as const, knownName: '', glimpseImage: false, onMap: false, mapPlace: null } : {}), ...prefill };
+      const fresh = { ...emptyFiche(type), ...(revealReady ? { reveal: 'glimpse' as const, knownName: '', glimpseImage: false, onMap: false, mapPlace: null, ...(pointReady ? { mapPoint: null } : {}) } : {}), ...prefill };
       firstDraft.current = fresh;
       setBase(null);
       setFicheFiles([]);
@@ -454,6 +481,7 @@ export default function Compendium({
       setFiches(previous => [result, ...previous.filter(fiche => fiche.id !== result.id)]
         .sort((left, right) => left.name.localeCompare(right.name, 'fr')));
       setId(result.id);
+      if (onMap && result.type === 'place' && result.mapPoint) setMapTarget({ kind: 'place', id: pointId(result) });
       setType(result.type);
       if (result.type !== type) setQuery('');
       closeEditor(false);
@@ -591,21 +619,22 @@ export default function Compendium({
         </div>
         <div className="fiche-top-actions">
           {isGM && <label className="preview-toggle"><Checkbox checked={preview} disabled={busy} onCheckedChange={value => guard(() => {
-            setPreview(value === true); setRoster(false); setMapTarget(null); setTrash(false); closeEditor(); setId(null); resetNote(); setLoading(true);
+            setPreview(value === true); setPlacing(null); setRoster(false); setMapTarget(null); setTrash(false); closeEditor(); setId(null); resetNote(); setLoading(true);
           })} /><Eye size={16} />Vue joueurs</label>}
-          {gmView && !trash && <button className="secondary" aria-pressed={roster && onMap} disabled={busy} onClick={() => guard(() => {setView('carte'); setType('place'); setMapTarget(null); setId(null); setQuery(''); closeEditor(); resetNote(); setRoster(true);})}><UserCheck size={17}/>PNJ rencontrés</button>}
-          {gmView && !onMap && <button className="secondary" onClick={() => guard(() => {setTrash(!trash); setRoster(false); setView('fiches'); setMapTarget(null); setId(null); setQuery(''); closeEditor(); resetNote(); setLoading(true);})} disabled={busy}>{trash ? <ArrowLeft size={17}/> : <Trash2 size={17}/>} {trash ? 'Fiches actives' : 'Corbeille'}</button>}
-          {gmView && !trash && <button className="primary" onClick={() => start()} disabled={busy} aria-label={category.createLabel}><Plus size={18} /><span className="desktop-action-label">{category.newLabel}</span><span className="mobile-action-label">Nouveau</span></button>}
+          {gmView && !trash && <button className="secondary" aria-pressed={roster && onMap} disabled={busy} onClick={() => guard(() => {setView('carte'); setType('place'); setMapTarget(null); setId(null); setQuery(''); closeEditor(); resetNote(); setPlacing(null); setRoster(true);})}><UserCheck size={17}/>PNJ rencontrés</button>}
+          {gmView && !onMap && <button className="secondary" onClick={() => guard(() => {setTrash(!trash); setPlacing(null); setRoster(false); setView('fiches'); setMapTarget(null); setId(null); setQuery(''); closeEditor(); resetNote(); setLoading(true);})} disabled={busy}>{trash ? <ArrowLeft size={17}/> : <Trash2 size={17}/>} {trash ? 'Fiches actives' : 'Corbeille'}</button>}
+          {gmView && !trash && onMap && <button className="primary" onClick={() => placing ? closePanel() : choosePlace(null)} disabled={busy}>{placing ? <X size={18} /> : <MapPin size={18} />}{placing ? 'Annuler' : 'Placer un lieu'}</button>}
+          {gmView && !trash && !onMap && <button className="primary" onClick={() => start()} disabled={busy} aria-label={category.createLabel}><Plus size={18} /><span className="desktop-action-label">{category.newLabel}</span><span className="mobile-action-label">Nouveau</span></button>}
         </div>
       </div>
       <Tabs value={onMap ? 'carte' : type} onValueChange={value => guard(() => {
         if (value === 'carte') {
-          setView('carte'); setTrash(false); setRoster(false); setType('place'); setId(null); setMapTarget(null); setQuery(''); closeEditor(); resetNote();
+          setView('carte'); setTrash(false); setPlacing(null); setRoster(false); setType('place'); setId(null); setMapTarget(null); setQuery(''); closeEditor(); resetNote();
           if (trash) setLoading(true);
           return;
         }
         if (!isFicheType(value)) return;
-        setView('fiches'); setRoster(false); setMapTarget(null); setType(value); setId(null); setQuery(''); closeEditor(); resetNote();
+        setView('fiches'); setPlacing(null); setRoster(false); setMapTarget(null); setType(value); setId(null); setQuery(''); closeEditor(); resetNote();
       })}>
         <TabsList ref={sectionTabs} variant="line" className="section-tabs" aria-label="Catégories du lore">
           <TabsTrigger value="carte" className="section-tab" disabled={busy}><Box size={18} />Carte</TabsTrigger>
@@ -616,7 +645,7 @@ export default function Compendium({
         </TabsList>
       </Tabs>
       <div className={`fiche-grid${listCollapsed ? ' mobile-list-collapsed' : ''}${panelOpen ? ' carte-open' : ''}`}>
-        <CarteView map={shownMap} index={mapIndex} limited={playerView || loading && !fiches.length} target={mapTarget} visible={onMap} walk={walk} onTarget={openTarget} onPerson={openPerson} />
+        <CarteView map={shownMap} index={mapIndex} limited={playerView || loading && !fiches.length} target={mapTarget} visible={onMap} walk={walk} placing={!!placing && onMap} onHouse={placeHouse} onTarget={openTarget} onPerson={openPerson} />
         <aside className="collection fiche-collection">
           <button type="button" className="mobile-list-toggle" aria-expanded={!listCollapsed} aria-controls="compendium-fiche-list" onClick={() => setListCollapsed(value => !value)}><Icon size={16}/><span>{listCollapsed ? 'Choisir une fiche' : 'Réduire la liste'}</span>{listCollapsed ? <ChevronDown size={17}/> : <ChevronUp size={17}/>}</button>
           <div className="collection-controls">
@@ -697,7 +726,7 @@ export default function Compendium({
               {selected.description && <div className="revealed"><h3>{gmView ? 'Texte de la fiche' : 'Ce que vous savez'}</h3>{gmView ? <GMText text={selected.description} /> : <StructuredContent text={selected.description} />}</div>}
               {!trash&&<AttachmentList files={selected.attachments??[]} load={api.loadAttachment}/>}
               {!trash && selectedPlace && <div className="carte-actions">{!onMap && <button type="button" className="secondary" disabled={busy} onClick={() => openTarget({ kind: 'place', id: selectedPlace.id })}><MapPin size={16} />Voir sur la carte</button>}{onMap && <WalkButton onClick={() => goWalk(selectedPlace.id)} />}</div>}
-              {!trash && gmView && <RevealControls fiche={selected} index={mapIndex} map={mapData} disabled={busy || dirty} onPatch={patch => void patchFiche(selected, patch)} />}
+              {!trash && gmView && <RevealControls fiche={selected} index={mapIndex} map={fullMap} disabled={busy || dirty} onPlace={pointReady ? () => choosePlace(selected) : undefined} onPatch={patch => void patchFiche(selected, patch)} />}
               <div className="fiche-official-footer"><span>{trash ? 'Fiche supprimée le' : 'Fiche mise à jour le'} {stamp(selected.deletedAt || selected.updatedAt)}</span>{gmView && <div className="fiche-management">{trash ? <button className="secondary" disabled={busy} onClick={() => void moveFiche(selected, true)}><Undo2 size={15}/>{moving ? 'Restauration…' : 'Restaurer en brouillon'}</button> : <><button className="secondary" onClick={edit} disabled={busy}><Pencil size={15} />Modifier la fiche</button><button className="secondary danger" disabled={busy} onClick={() => guard(() => {setDeleteError(''); setDeleteTarget(selected);})}><Trash2 size={15}/>Supprimer</button></>}</div>}</div>
             </article>
             {!trash && <section className="annotations" aria-label="Annotations des joueurs">

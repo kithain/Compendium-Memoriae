@@ -374,14 +374,14 @@
    "id": "thanes",
    "district": "cimetiere",
    "name": "Terrasses des Six Thanes",
-   "text": "Six gradins de tombes et de dalles de granit, entretenus par les familles et le Temple.",
+   "text": "Cour funéraire entre les gradins : six sarcophages de granit de part et d'autre d'une allée gravée, face à une stèle gardée par deux statues. L'un d'eux est éventré.",
    "proposal": 0
   },
   {
    "id": "seuil",
    "district": "cimetiere",
    "name": "Mausolée du Seuil",
-   "text": "Édifice circulaire au bas du cimetière, porte de pierre runique.",
+   "text": "Bloc de pierre sombre au bas du cimetière. Sa haute porte runique fait face à l'allée des Thanes.",
    "proposal": 0
   },
   {

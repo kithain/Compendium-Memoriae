@@ -127,7 +127,7 @@ plat('t5',28,[[768,686],[894,686],[905,705],[897,745],[872,771],[820,779],[778,7
 plat('mine',14,[[705,784],[755,760],[775,764],[820,778],[875,770],[890,780],[888,804],[800,814],[735,818],[700,804]],{nain:1});
 plat('vieille',2,[[300,650],[345,621],[410,612],[470,617],[520,640],[560,690],[596,730],[612,790],[618,840],[598,890],[558,930],[500,963],[440,980],[380,976],[320,952],[280,910],[260,850],[250,790],[255,730],[275,690]],{gz:-.045,wall:4.6,cren:1,tours:1});
 const cim=smooth([[694,840],[740,822],[800,816],[860,832],[886,870],[895,920],[880,980],[840,1020],[780,1045],[720,1037],[675,1010],[654,965],[652,912],[668,866]].map(P));
-const CZ=[812,852,886,920,954,986,1060].map(y=>y-560);
+const CZ=[812,852,874,894,956,984,1060].map(y=>y-560);
 for(let i=0;i<6;i++)plat('c'+i,8-i*4,clipZ(cim,CZ[i],CZ[i+1]+(i<5?1.5:0)),{raw:1,cim:1});
 const PM=Object.fromEntries(PLAT.map(p=>[p.id,p]));
 const sdf=(poly,x,z)=>{let d=1e18,s=1;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j],ex=b[0]-a[0],ez=b[1]-a[1],wx=x-a[0],wz=z-a[1],t=cl((wx*ex+wz*ez)/(ex*ex+ez*ez||1)),dx=wx-ex*t,dz=wz-ez*t;d=Math.min(d,dx*dx+dz*dz);const c1=z>=a[1],c2=z<b[1],c3=ex*wz>ez*wx;if(c1&&c2&&c3||!c1&&!c2&&!c3)s=-s}return s*Math.sqrt(d)};
@@ -144,7 +144,9 @@ const STAIRS=[
  {a:[788,283],b:[812,338],w:6},{a:[688,620],b:[655,664],w:6},{a:[784,424],b:[784,464],w:8},{a:[856,498],b:[856,534],w:8},
  {a:[792,596],b:[792,634],w:8},{a:[846,680],b:[846,714],w:8},{a:[772,745],b:[742,784],w:7},{a:[758,808],b:[766,842],w:6},
  {a:[736,536],b:[782,548],w:7,thin:1},{a:[762,652],b:[738,652],ha:null,hb:27,w:5},{a:[868,326],b:[902,270],hb:92,w:6},
- ...[1,2,3,4,5].map(i=>({a:[766,CZ[i]+560-6],b:[766,CZ[i]+560+7],w:6}))];
+ ...[1,2,4,5].map(i=>({a:[766,CZ[i]+560-6],b:[766,CZ[i]+560+7],w:6})),
+ /* La stèle des Thanes barre l'axe : deux volées de part et d'autre */
+ ...[-25,25].map(d=>({a:[766+d,CZ[3]+560-6],b:[766+d,CZ[3]+560+7],w:6}))];
 for(const s of STAIRS){s.a=P(s.a);s.b=P(s.b);s.ha??=surf(...s.a);s.hb??=surf(...s.b);s.len=Math.hypot(s.b[0]-s.a[0],s.b[1]-s.a[1])}
 /* Routes : x, y, altitude, largeur */
 const ROADS=[
@@ -159,7 +161,7 @@ for(const r of ROADS){const q=r.p.map(([x,y,h])=>new V(x-580,h,y-560)),c=new THR
 const roadAt=(x,z)=>{let d=1e9,h=0,w=0;for(const r of ROADS){const b=r.bb;if(x<b[0]||x>b[1]||z<b[2]||z>b[3])continue;for(let i=1;i<r.pts.length;i++){const[e,t]=segD(x,z,r.pts[i-1],r.pts[i]);if(e<d){d=e;h=lerp(r.pts[i-1][2],r.pts[i][2],t);w=r.w}}}return[d,h,w]};
 
 /* ---------- Relief ---------- */
-const CORE=PLAT.filter(p=>!p.cim).concat(PM.c0,PM.c2,PM.c5);
+const CORE=PLAT.filter(p=>!p.cim).concat(PM.c0,PM.c2,PM.c3,PM.c5);
 function H(x,z){
  let dm=1e9,num=0,den=0,mn=1e9;
  for(const p of PLAT){const d=pd(p,x,z);if(d<dm)dm=d;const tx=p.top(cl(x,p.x0,p.x1),cl(z,p.z0,p.z1));if(d<7)mn=Math.min(mn,tx-(d<0?2.6:3.4));const w=1/Math.max(d,1)**2.4;num+=tx*w;den+=w}
@@ -391,8 +393,8 @@ const LIEUX=[
 ['tibbet','vieille','Cordonnerie Tibbet',[500,700],13,"Établi, outils et lampe. Réparations à crédit.",1],
 ['basses','vieille','Ruelles Basses',[513,925],15,"Passages serrés entre ateliers, logements et cours, parfois trop étroits pour se croiser."],
 ['pvv','vieille','Porte de la Vieille Ville',[392,977],20,"Porte sud-ouest de la cité, vers la Vieille Route Marchande."],
-['thanes','cimetiere','Terrasses des Six Thanes',[765,935],10,"Six gradins de tombes et de dalles de granit, entretenus par les familles et le Temple."],
-['seuil','cimetiere','Mausolée du Seuil',[766,1012],20,"Édifice circulaire au bas du cimetière, porte de pierre runique."],
+['thanes','cimetiere','Terrasses des Six Thanes',[766,927],10,"Cour funéraire entre les gradins : six sarcophages de granit de part et d'autre d'une allée gravée, face à une stèle gardée par deux statues. L'un d'eux est éventré."],
+['seuil','cimetiere','Mausolée du Seuil',[766,1016],25,"Bloc de pierre sombre au bas du cimetière. Sa haute porte runique fait face à l'allée des Thanes."],
 ['pmine','cimetiere','Porte de la Mine',[785,1044],14,"Porte basse du cimetière, sur le chemin des Profondeurs."],
 ['rnord','abords','Route des Hauteurs',[585,-60],10,"Sort de la cité par le nord, vers les Monts d'Argent."],
 ['rest','abords',"Route de l'Est",[1045,232],10,"Vers les cols de l'Est et Caldris."],
@@ -470,10 +472,65 @@ function landmarks(){
   for(const s of[-1,1])B.metal.quad(pt(G,s*.8-.09,.16,0),pt(G,s*.8+.09,.16,0),pt(G,s*.8+.09,.16,24),pt(G,s*.8-.09,.16,24),[0,0,1,1],C('#8d8d92'));for(let i=0;i<20;i++)box(sub(G,0,0,.5+i*1.2),2.6,.32,-.3,.1,WOOD,{m:'plain'});for(let i=0;i<3;i++){const Q=sub(G,0,.25,12+i*3);box(Q,1.7,2.3,.35,1.5,IRON,{m:'metal'});cyl(sub(Q,0,1.4,0),.95,.3,0,.55,7,C('#8b9099'))}
   /* treuil */const Q={x:853-580,z:790-560,y:14,r:0};reserve(853,790,13,11);for(const a of[-1,1])for(const b of[-1,1]){const A=pt(Q,a*4,0,b*4),E=pt(Q,a*1,15,b*1),t=.35;B.plain.quad([A[0]-t,A[1],A[2]],[A[0]+t,A[1],A[2]],[E[0]+t,E[1],E[2]],[E[0]-t,E[1],E[2]],[0,0,1,1],WOOD);B.plain.quad([A[0],A[1],A[2]-t],[A[0],A[1],A[2]+t],[E[0],E[1],E[2]+t],[E[0],E[1],E[2]-t],[0,0,1,1],WOOD)}for(let i=0;i<14;i++){const a=i*PI/7,e=(i+1)*PI/7,r=2.2,q=(t,z,R)=>pt(Q,Math.cos(t)*R,15.6+Math.sin(t)*R,z);for(const z of[-.3,.3])B.metal.quad(q(a,z,r),q(e,z,r),q(e,z,r-.35),q(a,z,r-.35),[0,0,1,1],IRON);B.metal.quad(q(a,-.3,r),q(e,-.3,r),q(e,.3,r),q(a,.3,r),[0,0,1,1],IRON)}box(Q,2.6,2.6,1,4.2,IRON,{m:'metal'});box(Q,.1,.1,4,15,IRON,{m:'metal'});box(sub(Q,6.4,0,-1),4,6,0,3.4,WOOD,{m:'plain'});cyl(sub(Q,6.4,0,1),.7,.6,3,9,8,IRON,{m:'metal'});smokeAt.push([...pt(Q,6.4,9.4,1),1.3]);
   N(735,798,20,14,8,2,{flat:1,arch:2.6})}
- /* Mausolée du Seuil */
- F=F0(766,1012,180);reserve(766,1012,26,30);{const c=C('#9aa0a6');for(let i=0;i<3;i++)cyl(F,13-i*.9,13-i*.9,-5,.3+i*.35,24,c,{cap:1});cyl(F,9,9,1,8.5,24,c);for(let i=0;i<12;i++){const a=(i+.5)*PI/6;cyl(sub(F,Math.sin(a)*9.6,1,Math.cos(a)*9.6),.6,.5,0,7,8,mul(c,1.12))}cyl(F,10.6,10.6,8.2,9.4,24,mul(c,1.12),{cap:1});cyl(F,8,8,9.4,12.5,24,c);dome(F,8.2,12.5,7.5,C('#5b8a93'));cyl(F,.9,.7,19.8,22,8,c);spire(F,1.1,22,2,8,COP);const G=sub(F,0,1,10.5);box(G,7.4,4.6,-2,7,c);gable(sub(G,0,0,0,90),4.8,7.4,7,2.4,C('#6d8790'),{ov:.3,st:'nain'});archway(G,0,0,2.35,3,5.2,C('#3b4148'),'plain',.8,mul(c,1.15))}
- /* Tombes des Thanes : une par gradin, hors de l'allée */
- for(let i=0;i<6;i++){const y=[834,870,903,938,970,1022][i],x=[722,812,712,822,704,826][i];reserve(x,y,11,9);const G=F0(x,y,0),c=C('#8f9298');box(G,9,6.4,-3,.5,c);box(G,7,4.2,.5,1.6,mul(c,1.1));box(sub(G,0,0,-2.4),2.6,1.2,.5,7.5,mul(c,1.05),{taper:.25});arch(sub(G,0,0,-1.75),0,3.2,0,1,2,C('#c0a566'),'metal')}
+ /* Cour des Six Thanes et Mausolée du Seuil, d'après les illustrations du coffre (93.03.02).
+    Aucun tirage R() ici : la suite aléatoire place les maisons de toute la cité. */
+ R();R();R();/* les trois tirages de l'ancien toit */
+ const GRN=C('#686c72'),GRF=C('#565a60'),GRC=C('#858a90'),NOIR=C('#0b0b0d'),BLEU=C('#26304f'),LAITON=C('#a8874e');
+ /* Trait gravé : m place un point (u,v) du dessin dans l'espace */
+ const trait=(m,L,w,c)=>{for(const l of L)for(let i=1;i<l.length;i++){const[a,b]=l[i-1],[d,e]=l[i],k=Math.hypot(d-a,e-b)||1,x=-(e-b)/k*w/2,y=(d-a)/k*w/2,s=w/2/k,p=(d-a)*s,q=(e-b)*s;B.plain.quad(m(a-x-p,b-y-q),m(d-x+p,e-y+q),m(d+x+p,e+y+q),m(a+x-p,b+y-q),[0,0,1,1],c)}};
+ const los=(x,y,a,b=a)=>[[x-a,y],[x,y+b],[x+a,y],[x,y-b],[x-a,y]];
+ const RUNES=[[los(0,0,.95),los(0,0,.45)],[los(-.6,0,.6),los(.6,0,.6),[[-1.2,0],[1.2,0]]],[los(0,0,1),[[0,-1.6],[0,1.6]]],[[[-1,1],[0,-.2],[1,1]],[[-1,.1],[0,-1.1],[1,.1]],[[0,1.3],[0,-1.4]]],[los(0,.6,.6),los(0,-.6,.6),[[-1,0],[1,0]]],[[[-1,1.3],[-1,-1.3]],[[1,1.3],[1,-1.3]],[[-1,.7],[1,-.7]],los(0,0,.5)]];
+ /* Glyphes des bandeaux runiques */
+ const GLY=[[[[0,-1],[0,1]],[[0,1],[.6,.4]]],[[[-.5,-1],[-.5,1],[.5,0],[-.5,-.4]]],[[[-.5,-1],[.5,1]],[[-.5,1],[.5,-1]]],[[[0,-1],[0,1]],[[-.6,.3],[0,1],[.6,.3]]],[[[-.5,-1],[-.5,1],[.5,-1],[.5,1]]]];
+ const bande=(F,z,x,y,dx,dy,n,s,c,w=.13)=>{for(let i=0;i<n;i++)trait((u,v)=>pt(F,x+dx*i+u*s,y+dy*i+v*s,z),GLY[(i*3+(n&3))%5],w,c)};
+ const feu=(F,y,s=1)=>{cyl(sub(F,0,y,0),.34*s,.62*s,0,.4*s,8,IRON,{m:'metal'});cyl(sub(F,0,y+.3*s,0),.4*s,0,0,1.15*s,6,C('#ffb04a'),{m:'glow',ao:0});glows.push([...pt(F,0,y+.9*s,0),4.6*s,'#ff9a48'])};
+ const lanterne=(F,h=1.5)=>{box(F,1.5,1.5,-.6,h*.45,GRF);box(F,1.05,1.05,h*.45,h,GRN);box(F,.74,.74,h,h+1,C('#ffb456'),{m:'glow',ao:0});for(const x of[-.42,.42])for(const z of[-.42,.42])box(sub(F,x,0,z),.16,.16,h,h+1,IRON,{m:'plain'});box(F,1.5,1.5,h+1,h+1.45,GRF,{taper:.4});box(F,.8,.8,h+1.45,h+1.85,GRF,{taper:.28});glows.push([...pt(F,0,h+.5,0),4,'#ff9a48'])};
+ /* Bloc à huit sommets, dessous puis dessus */
+ const bloc=(p,c)=>{for(let i=0;i<4;i++){const j=(i+1)%4;B.stone.quad(p[i],p[j],p[j+4],p[i+4],[0,0,1,.4],mul(c,.8),c)}B.stone.quad(p[4],p[5],p[6],p[7],[0,0,.8,1.6],c);B.stone.quad(p[3],p[2],p[1],p[0],[0,0,.8,1.6],mul(c,.4))};
+ /* Couvercle biseauté, plus haut à la tête ; m accepte une dalle basculée */
+ const dalle=(m,c,ru)=>{const w=2.35,t=1.6,a=-5.2,b=5.2,e=-4.3,f=4.5,y=[[w,0,b],[-w,0,b],[-w,0,a],[w,0,a]],k=.55,q=y.map(v=>[v[0],k,v[2]]),o=[[t,k+.45,f],[-t,k+.45,f],[-t,k+1.5,e],[t,k+1.5,e]];
+  bloc([...y,...q].map(v=>m(...v)),c);bloc([...q,...o].map(v=>m(...v)),mul(c,1.12));const h=z=>k+1.5-(z-e)/(f-e)*1.05+.05,s=(u,v)=>m(u,h(v),v);trait(s,[[[-1.3,-3.9],[1.3,-3.9],[1.3,4.1],[-1.3,4.1],[-1.3,-3.9]]],.13,mul(GRC,1.25));trait((u,v)=>s(u*.95,-1.2-v*1.15),ru,.2,mul(GRC,1.2));trait((u,v)=>s(u*.6,2.6-v*.6),[los(0,0,1)],.14,mul(GRC,1.25))};
+ const socle=G=>{box(G,7.6,13.6,-1,.45,GRF);box(G,6.5,12.4,.45,.95,GRN);box(G,5.4,11.3,.95,1.4,GRN)};
+ {const X=766,cr=(x,z,r=0)=>F0(X+x,z,r);reserve(X,925,70,58,0,0);
+  /* Stèle de tête, adossée au gradin supérieur */
+  F=cr(0,898.4);reserve(X,898.4,31,5.5);
+  for(const[w,d,h,z]of[[31,3.4,5.2,0],[25,3.8,7.6,0],[18.5,4.2,10,0],[12,4.8,11.6,0]])box(sub(F,0,0,z),w,d,-1.5,h,w<20?GRN:GRF,{taper:.12});
+  box(F,3,5.2,11.4,13,GRF,{taper:.2});for(const s of[-1,1]){box(sub(F,s*5.2,0,.5),1.7,4.8,-1,12.4,GRF);box(sub(F,s*13.4,0,.2),2.2,4,-1,6.4,GRN)}
+  box(sub(F,0,0,2.3),8.2,.5,.6,10.6,GRF);box(sub(F,0,0,2.55),6.6,.3,1.2,9.9,C('#3f4248'));
+  trait((u,v)=>pt(F,u,5.8+v,2.78),[los(0,1.6,1.7,1.9),los(0,1.6,.8,.9),[[0,-3.6],[0,2.5]],[[-1.1,-3.2],[-1.1,-.6],[0,.5],[1.1,-.6],[1.1,-3.2]]],.26,LAITON);
+  trait((u,v)=>pt(F,u,v,2.78),[[[-2.8,1.7],[2.8,1.7],[2.8,9.5],[-2.8,9.5],[-2.8,1.7]]],.16,GRC);
+  /* Deux gardiens nains */
+  for(const s of[-1,1]){const G=sub(F,s*7.7,0,3);box(G,3.4,2.6,-1,1.3,GRF);const c=GRC;for(const l of[-.55,.55])box(sub(G,l,0,0),.85,1,1.3,2.8,c);box(G,2.5,1.5,2.5,5.3,c,{taper:.12});for(const l of[-1.4,1.4]){box(sub(G,l,0,.1),.75,1,3.3,5.1,c);cyl(sub(G,l,4.9,0),.72,.5,0,.7,8,GRN,{cap:1})}cyl(G,.62,.62,5.3,6.2,8,c);cyl(G,.8,.25,6,6.9,8,GRN,{cap:1});box(sub(G,0,0,.75),1.15,.4,4,5.7,mul(c,1.15),{taper:-.05});box(sub(G,0,0,1.15),.24,.24,1.3,4.4,GRF);box(sub(G,0,0,1.15),1.5,.75,1.3,2.1,GRF)}
+  /* Autel */
+  {const G=cr(0,904.6);reserve(X,904.6,5.6,3.4);box(G,6.4,4,-.6,.35,GRF);box(G,4,2,.35,1.5,GRN);box(G,4.6,2.5,1.5,1.85,GRF);feu(G,1.85,1.25)}
+  /* Trois paires de sarcophages tournés vers l'allée ; celui du sud-est est éventré */
+  const P3=[[14.5,914.5,40],[16,929,60],[16,943.5,62]];
+  P3.forEach(([x,z,r],i)=>{for(const s of[-1,1]){const G=cr(s*x,z,-s*r),n=i*2+(s>0?1:0);reserve(X+s*x,z,6.6,12.6,-s*r);
+   if(n!==5){socle(G);box(G,4.4,10.2,1.4,2.7,GRN);for(const e of[-1,1])bande(sub(G,0,0,0,e*90),2.23,-4,2.05,1,0,9,.36,GRC,.09);dalle((a,b,c)=>pt(G,a,2.7+b,c),GRN,RUNES[n]);box(sub(G,0,0,6.3),2.6,1.5,-.5,1.2,GRF);box(sub(G,0,0,6),1.7,.8,1.2,2.3,GRN,{taper:.1})}
+   else{box(G,7.6,13.6,-1,.45,GRF);box(G,3.6,9.6,.45,.62,NOIR,{m:'plain'});box(sub(G,-2.1,0,-.6),.8,9.6,.45,2.6,GRN);box(sub(G,2.1,0,-2.4),.8,6,.45,2.2,GRN);box(sub(G,2.2,0,3.2,14),.8,3,.45,1.3,GRN);box(sub(G,0,0,-5),4.8,.8,.45,2.7,GRN);box(sub(G,-.6,0,4.8,9),3,.8,.45,1.4,GRN);
+    const T=sub(G,3.1,0,-1.4,-13),a=.62,ca=Math.cos(a),sa=Math.sin(a);dalle((x,y,z)=>pt(T,x*ca+y*sa,2.35-x*sa+y*ca,z*.92),GRN,RUNES[5]);
+    box(sub(G,-2.15,0,2.6),.95,1.5,1.7,2.66,BLEU,{m:'plain'});
+    for(let k=0;k<34;k++){const t=k*2.399,e=4.2+(k*37%23)/23*3.6,h=.35+(k*53%17)/17*.85,q=sub(G,Math.sin(t)*e*.82,0,Math.cos(t)*e*1.02,k*47);q.y=G.y;box(q,h*1.3,h,-.2,h*.8,k%3?GRN:GRC,{taper:.06})}}}});
+  /* Allée : six feux et bornes */
+  [910,926,942].forEach(z=>{for(const s of[-1,1]){const G=cr(s*5.3,z);box(G,1.7,1.7,-.5,.4,GRF);box(G,1.2,1.2,.4,1.7,GRN);box(G,1.6,1.6,1.7,2,GRF);feu(G,2);reserve(X+s*5.3,z,1.5,1.5);const Q=cr(s*5.3,z+6.5);box(Q,1.3,1.3,-.5,1.3,GRN);box(Q,1.5,1.5,1.3,1.9,GRF,{taper:.55})}});
+  /* Murets, piles et bannières des clans */
+  for(const s of[-1,1]){for(const[z,l]of[[908,8],[921,10],[935,10],[948,7]]){const G=cr(s*34,z);reserve(X+s*34,z,1.6,l);box(G,1.5,l,-1,1.9,GRF);box(G,1.9,l+.2,1.9,2.3,GRN)}
+   for(const z of[914.2,928,942]){const G=cr(s*34,z);reserve(X+s*34,z,2.4,2.4);box(G,2.3,2.3,-1,3.2,GRN);box(G,2.7,2.7,3.2,3.7,GRF,{taper:.4});box(G,.22,.22,3.6,9.2,IRON,{m:'plain'});cyl(sub(G,0,9.2,0),.35,0,0,1,4,LAITON,{m:'metal'});const Q=sub(G,-s*.35,0,0,-s*90);box(Q,2.9,.18,8.5,8.7,IRON,{m:'plain'});box(Q,2.3,.1,4.6,8.5,BLEU,{m:'plain',ao:0});trait((u,v)=>pt(Q,u*.75,6.7+v*.9,.1),RUNES[(z|0)%6],.14,LAITON)}}}
+ /* Mausolée : bloc carré, porte runique scellée tournée vers l'allée */
+ F=F0(766,1016,180);reserve(766,1016,23,23);reserve(766,996,36,22,0,0);reserve(766,1016,28,28,0,0);
+ {[[27,.5],[25,1]].forEach(([w,h])=>box(F,w,w,-5,h,GRF));for(let i=0;i<5;i++)box(sub(F,0,0,12+i*.45),17-i*.2,4+i*.9-1,-1,1.5-i*.3,i&1?GRN:GRF);
+  box(F,20,20,1,14.6,GRN);for(const x of[-1,1])for(const z of[-1,1])box(sub(F,x*9.1,0,z*9.1),3.2,3.2,1,16.6,GRF,{taper:.08});for(const a of[90,180,270]){const G=sub(F,0,0,0,a);for(const x of[-4.2,0,4.2])box(sub(G,x,0,10),1.3,.7,1,14.4,GRF)}
+  box(F,21.4,21.4,14.4,15,GRF);box(F,20.6,20.6,15,16,GRN);[[17,17.2],[14,18.4],[11,19.5],[8,20.5]].forEach(([w,h],i)=>box(F,w,w,h-1.4,h,i&1?GRF:GRN,{taper:.25}));
+  box(F,3.6,3.6,20.4,21.2,GRF);box(F,2.4,2.4,21.2,23.2,GRN);box(F,3.1,3.1,23.2,23.7,GRF);box(F,2.5,2.5,23.7,25.4,GRF,{taper:1.15});
+  const cadre=(w,h,t,z0,d,c)=>{const G=sub(F,0,1,z0);for(const s of[-1,1])box(sub(G,s*(w/2-t/2),0,d/2),t,d,0,h,c);box(sub(G,0,0,d/2),w-2*t,d,h-t,h,c)};
+  cadre(13.6,12.6,.55,10,.9,GRF);cadre(12.5,12.05,1.5,10,.45,GRN);cadre(9.5,10.55,.5,10,.95,GRF);cadre(8.5,10.05,.5,10,.6,GRN);
+  box(sub(F,0,1,10.1),7.5,.3,0,9.55,C('#6a6e75'));for(const x of[-2.3,0,2.3])box(sub(F,x,1,10.25),x?1.7:2.1,.3,.8,8.9,C('#80848c'));
+  for(const s of[-1,1])bande(F,10.5,s*5.5,2.1,0,1.02,9,.4,GRC);bande(F,10.5,-4.4,12.3,1.1,0,9,.4,GRC);trait((u,v)=>pt(F,u*.95,7+v*.95,10.44),[los(0,0,1),los(0,0,.45),...Array.from({length:7},(_,i)=>{const a=PI/2+i*2*PI/7;return[[Math.cos(a)*1.25,Math.sin(a)*1.25],[Math.cos(a)*1.9,Math.sin(a)*1.9]]})],.15,GRC);
+  /* Stèles à fronton, urnes, parvis */
+  const contour=[[-2.2,0],[-2.2,4.6],[-1.2,6],[1.2,6],[2.2,4.6],[2.2,0]];
+  for(const s of[-1,1]){const G=sub(F,s*15.2,0,8.5);reserve(766-s*15.2,1007.5,5.4,2.6);box(G,5.4,2.6,-3,.7,GRF);const p=(i,z,k=1)=>pt(G,contour[i][0]*k,.7+contour[i][1]*k,z);for(let i=0;i<5;i++)B.stone.quad(p(i,-.7),p(i,.7),p(i+1,.7),p(i+1,-.7),[0,0,.3,.7],GRF);for(const z of[-.7,.7])for(let i=1;i<5;i++)B.stone.tri(p(0,z),p(i,z),p(i+1,z),[0,0],[.3,.9],[.7,.9],GRN);trait((u,v)=>pt(G,u*.78,1.1+v*.84,.75),[contour],.18,GRC);for(let k=0;k<4;k++)bande(G,.75,-1,1.9+k*.85,.68,0,4,.27,GRC,.08);
+   const U=sub(F,s*8,0,11.6);box(U,1.9,1.9,.5,2.4,GRF);cyl(U,.6,.95,2.4,3.6,10,GRC);cyl(U,1.05,.2,3.6,4.6,10,GRF,{cap:1});
+   for(const z of[17,23,29]){lanterne(sub(F,s*15.5,0,z));if(z<29){const M=sub(F,s*15.5,0,z+3);box(M,1.1,4.6,-1,1.1,GRF);box(M,1.4,4.7,1.1,1.4,GRN)}}lanterne(sub(F,s*6.2,0,17.4),1.2)}}
  /* Porte de la Vieille Ville */
  const gate=(x,y,r,w,h,c,by,rc)=>{const G={x:x-580,z:y-560,y:by,r:r*PI/180};reserve(x,y,w+13,9,r,0);for(const s of[-1,1]){const Q=sub(G,s*(w/2+3.4),0,0);cyl(Q,4,3.6,-14,h+5,12,c);cyl(Q,4.3,4.3,h+5,h+6,12,mul(c,1.1),{cap:1});spire(Q,4.6,h+6,7,12,rc);glows.push([...pt(Q,-s*2.8,4,4.2),4,'#ff9a48'])}for(const s of[-1,1])box(sub(G,s*(w/2+.4),0,0),1.6,6,-14,h,c);box(sub(G,0,h-2.4,0),w+2,6,0,5,c);merlons(sub(G,0,0,0),w+2,6,h+2.6,c);for(const z of[3.05,-3.05]){const Q=sub(G,0,0,z);archway(Q,0,0,0,w-.8,h-1.4,C('#0f0c0b'),'plain',.9,mul(c,1.12))}};
  gate(392,976.5,-4,7,8.5,C('#b0a48f'),surf(392-580,968-560)??-5,C('#8a5140'));gate(785,1042,-4,6,7.5,C('#8f9298'),-12.5,C('#5f7683'));gate(600.5,61,190,8,9,C('#c9bea8'),surf(604-580,70-560)??90,C('#8f5a48'));
@@ -697,7 +754,11 @@ const GX=-340,GZ=-520,GW=690,GH=1030,[gC,gG]=cvs(2070,3090),K=3;{const g=gG;g.fi
  for(let i=0;i<2600;i++){const x=GX+R()*GW,z=GZ+R()*GH;g.fillStyle=`rgba(${pick(['50,46,34','140,130,104','72,84,42'])},${rr(.05,.16)})`;g.beginPath();g.ellipse(x,z,rr(1,8),rr(1,8),0,0,7);g.fill()}
  g.lineCap=g.lineJoin='round';for(const k in STREETS)for(const s of STREETS[k])for(const[w,c]of[[2.4,'rgba(60,52,42,.5)'],[0,k==='vieille'?'#786b59':k[0]==='t'?'#918d86':'#bfb299']]){g.strokeStyle=c;g.lineWidth=s.w+w;g.beginPath();s.p.forEach((a,i)=>i?g.lineTo(...a):g.moveTo(...a));g.stroke()}
  g.save();pth(PM.centre.poly);g.clip();g.translate(37,12);for(let r=44;r>4;r-=5){g.beginPath();g.arc(0,0,r,0,7);g.fillStyle=(r/5|0)%2?'#c9bda4':'#b3a68c';g.fill();g.strokeStyle='rgba(80,70,55,.5)';g.lineWidth=.35;g.stroke()}for(let i=0;i<32;i++){g.save();g.rotate(i*PI/16);g.beginPath();g.moveTo(8,0);g.lineTo(44,0);g.stroke();g.restore()}g.restore();
- g.strokeStyle='#b8ab92';g.lineWidth=6;g.beginPath();g.moveTo(186,252);g.lineTo(186,440);g.stroke();for(const[x,y,r]of[[397,440,24],[688,112,20],[828,578,17]]){g.fillStyle='#b5a88f';g.beginPath();g.arc(x-580,y-560,r,0,7);g.fill()}
+ g.strokeStyle='#b8ab92';g.lineWidth=6;g.beginPath();g.moveTo(186,252);g.lineTo(186,440);g.moveTo(161,324);g.lineTo(211,324);g.stroke();
+ /* Cour des Thanes et parvis du Mausolée */
+ for(const[x,z,w,h]of[[152,336,68,58],[170,425,32,21]]){g.fillStyle='#5d5f62';g.fillRect(x,z,w,h);}
+ g.fillStyle='#4c4e52';g.fillRect(182,346,8,48);g.strokeStyle='#a39c8c';g.lineWidth=.35;g.strokeRect(182.6,346,6.8,48);for(let z=352;z<392;z+=8)for(const k of[2.6,1.3]){g.beginPath();g.moveTo(186,z-k*1.4);g.lineTo(186+k,z);g.lineTo(186,z+k*1.4);g.lineTo(186-k,z);g.closePath();g.stroke()}
+ for(const[x,y,r]of[[397,440,24],[688,112,20],[828,578,17]]){g.fillStyle='#b5a88f';g.beginPath();g.arc(x-580,y-560,r,0,7);g.fill()}
  g.save();pth(PM.vieille.poly);g.clip();for(let i=0;i<1500;i++){const p=PM.vieille,x=rr(p.x0,p.x1),z=rr(p.z0,p.z1);g.fillStyle=`rgba(${pick(['26,21,15','20,22,14','88,76,60','44,30,20'])},${rr(.1,.34)})`;g.beginPath();g.ellipse(x,z,rr(.4,4),rr(.3,2.4),R()*3,0,7);g.fill()}g.lineJoin='round';for(const s of STREETS.vieille){g.strokeStyle='rgba(20,17,11,.6)';g.lineWidth=.55;g.beginPath();s.p.forEach((a,i)=>i?g.lineTo(...a):g.moveTo(...a));g.stroke()}g.restore();
  /* Tisserands avant Nyx : pavés sales et cours */
  g.save();pth(TISS);g.clip();g.fillStyle='#665b4b';g.fillRect(-210,180,190,160);for(const[x,,z,s]of VERGER)for(let i=0;i<5;i++){g.fillStyle=`rgba(${pick(['70,78,44','58,64,38'])},.55)`;g.beginPath();g.ellipse(x+rr(-1.6,1.6),z+rr(-1.6,1.6),rr(1.2,3.2),rr(1,2.6),R()*3,0,7);g.fill()}g.lineCap=g.lineJoin='round';for(const[e,c]of[[1.2,'rgba(50,43,33,.7)'],[0,'#7b6e5b']]){for(const s of RUES){g.strokeStyle=c;g.lineWidth=s.w+e;g.beginPath();s.p.forEach((a,i)=>i?g.lineTo(...a):g.moveTo(...a));g.stroke()}g.fillStyle=c;g.beginPath();g.arc(...PUITS,8+e/2,0,7);g.fill()}for(let i=0;i<420;i++){g.fillStyle=`rgba(${pick(['26,21,15','20,22,14','88,76,60','44,30,20'])},${rr(.1,.32)})`;g.beginPath();g.ellipse(rr(-200,-36),rr(196,322),rr(.4,3),rr(.3,2),R()*3,0,7);g.fill()}g.restore();
@@ -788,7 +849,7 @@ const cache=it=>it?.now&&!grp.slum.visible||it?.old&&grp.slum.visible;
 function select(id){if(cache(items.find(i=>i.id===id))||id==='z-avant'&&grp.slum.visible){muet=true;$('t-nyx').click();muet=false}cur=id;for(const b of $('list').querySelectorAll('[data-i]'))b.setAttribute('aria-current',b.dataset.i===id);const it=items.find(i=>i.id===id);for(const i of items)i.el.classList.toggle('on',i===it);if(!it||it.zone){$('card').hidden=true;if(id==='z-avant'){const t=items.find(i=>i.id==='tiss');goTo(new V(t.v.x+10,t.g+150,t.v.z+165),new V(t.v.x,t.g,t.v.z))}if(!it)return}
  if(innerWidth<=900){$('side').classList.remove('open');$('fold').setAttribute('aria-expanded',false)}
  if(!it.zone){$('card').hidden=false;$('card').innerHTML=`<button class="x" aria-label="Fermer">✕</button><h3>${esc(it.n)}</h3><small>${esc(DIST.find(d=>d[0]===it.d)[1])}</small><p>${esc(it.t)}</p>${it.prop?`<p><small>${it.prop>1?'Proposition : ce lieu ne figure pas encore dans la campagne.':'Position proposée : ce lieu ne figure pas sur la carte de la cité.'}</small></p>`:''}<button class="go">Descendre ici</button>`;$('card').querySelector('.x').onclick=()=>select(null);$('card').querySelector('.go').onclick=()=>walk(true,it.v.x,it.v.z,it.h)}
- const s=it.zone?330:Math.max(95,it.h*2.7+45),t=new V(it.v.x,it.g+(it.zone?0:it.h*.4),it.v.z),a=(it.p[0]-600)/900;goTo(new V(t.x+Math.sin(a)*s*.8,t.y+s*.62,t.z+Math.cos(a)*s),t)}
+ const s=it.zone?330:Math.max(95,it.h*2.7+45),t=new V(it.v.x,it.g+(it.zone?0:it.h*.4),it.v.z),a=it.id==='seuil'?PI-.45:(it.p[0]-600)/900;goTo(new V(t.x+Math.sin(a)*s*.8,t.y+s*.62,t.z+Math.cos(a)*s),t)}
 /* Clic sur les bâtiments : une boîte par lieu, puis le quartier pour les maisons sans nom */
 let pnjOn=true;
 const RC=new THREE.Raycaster(),boite=new THREE.BoxGeometry(1,1,1),halo=new THREE.Mesh(boite,new THREE.MeshBasicMaterial({color:'#ffb35c',transparent:true,opacity:.16,depthWrite:false,fog:false})),cibles=[];halo.visible=false;halo.renderOrder=6;scene.add(halo);

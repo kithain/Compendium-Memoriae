@@ -1,5 +1,5 @@
 import {useEffect, useLayoutEffect, useRef, useState, type ReactNode} from 'react';
-import {Bold, Italic, List, ListOrdered, Link as LinkIcon, Table, Undo2, Redo2, Paperclip} from 'lucide-react';
+import {Bold, Italic, List, ListOrdered, Link as LinkIcon, Table, Undo2, Redo2, Paperclip, Lock} from 'lucide-react';
 import StructuredContent from './StructuredContent';
 import {parseStructuredContent} from '../lib/organigrammes';
 import {parseMarkdownTables} from '../lib/tableaux';
@@ -14,6 +14,8 @@ export type RichTextEditorProps = {
   maxLength?:number;
   disabled?:boolean;
   onFiles?:(files:File[])=>void|Promise<void>;
+  /** Ajoute le bouton des passages réservés au MJ. */
+  secrets?:boolean;
   attachmentHint?:string;
   attachmentSlot?:ReactNode;
 };
@@ -100,7 +102,7 @@ function serializeNode(node:Node):string {
 }
 
 export default function RichTextEditor({id, value, onChange, label='Texte', maxLength=6000,
-  disabled=false, onFiles, attachmentHint='Images, PDF, MD et TXT · 2 Mo par fichier', attachmentSlot}:RichTextEditorProps) {
+  disabled=false, onFiles, attachmentHint='Images, PDF, MD et TXT · 2 Mo par fichier', attachmentSlot, secrets = false}:RichTextEditorProps) {
   const [mode, setMode] = useState<'visual'|'text'>('visual');
   const [displayedSource, setDisplayedSource] = useState(value);
   const [status, setStatus] = useState('');
@@ -272,6 +274,19 @@ export default function RichTextEditor({id, value, onChange, label='Texte', maxL
     rememberSelection();
   }
 
+  function hidePassage() {
+    if(disabled) return;
+    if(mode === 'text') {editText('[MJ]', '[/MJ]'); return;}
+    const root = visualRef.current, range = selectedRange.current;
+    if(!root || !range || range.collapsed || !root.contains(range.commonAncestorContainer)) {setStatus('Sélectionnez d’abord le passage à réserver au MJ.'); return;}
+    if(Array.from(root.querySelectorAll('.rich-editor-protected')).some(node => range.intersectsNode(node))) {
+      setStatus('Sélectionnez le passage sans inclure un organigramme.'); return;
+    }
+    const end = range.cloneRange(); end.collapse(false); end.insertNode(document.createTextNode('[/MJ]'));
+    const start = range.cloneRange(); start.collapse(true); start.insertNode(document.createTextNode('[MJ]'));
+    commitVisual();
+  }
+
   function undo(direction:-1|1) {
     const nextIndex = history.current.index + direction;
     if(nextIndex < 0 || nextIndex >= history.current.values.length || disabled) return;
@@ -347,6 +362,7 @@ export default function RichTextEditor({id, value, onChange, label='Texte', maxL
         <button type="button" title="Insérer un lien" aria-label="Insérer un lien" disabled={disabled} onMouseDown={event => {rememberSelection(); event.preventDefault();}} onClick={openLink}><LinkIcon size={16}/></button>
         <button type="button" title="Ajouter un tableau" aria-label="Ajouter un tableau" disabled={disabled}
           onClick={() => commit(value + (value ? '\n\n' : '') + '| Colonne 1 | Colonne 2 |\n| --- | --- |\n| Valeur 1 | Valeur 2 |\n', true)}><Table size={16}/></button>
+        {secrets && <button type="button" title="Réserver le passage au MJ" aria-label="Réserver le passage au MJ" disabled={disabled} onMouseDown={event => {rememberSelection(); event.preventDefault();}} onClick={hidePassage}><Lock size={16}/></button>}
         {onFiles && <button type="button" title="Joindre des fichiers" aria-label="Joindre des fichiers" disabled={disabled} onClick={() => filesRef.current?.click()}><Paperclip size={16}/></button>}
       </div>
       {linkOpen && <div className="rich-editor-link" role="group" aria-label="Nouveau lien">

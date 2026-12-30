@@ -12,6 +12,18 @@ En cas d’erreur pendant l’ouverture, **Réessayer** relance le chargement. *
 
 Le MJ voit les brouillons, crée et modifie les fiches, puis décide lesquelles publier. Les joueurs voient uniquement les fiches publiées et ajoutent leurs annotations. Chacun peut modifier ou supprimer ses propres annotations ; le texte officiel reste réservé au MJ. Les fiches et notes sont partagées entre les salons rattachés à la même campagne.
 
+L’onglet **Carte** ouvre la maquette 3D de Valombre. Un clic sur un bâtiment ouvre sa fiche, un clic sur une maison ordinaire ouvre son quartier. Les portraits montrent les PNJ rencontrés. **Descendre dans la rue** permet de marcher devant le bâtiment.
+
+Pour chaque fiche, le MJ choisit **Ce que voient les joueurs** :
+
+- **Caché** : les joueurs ne savent pas que la fiche existe.
+- **Aperçu** : ils voient seulement le nom connu, et l’illustration si le MJ l’autorise. Sans nom connu, le titre placé après la virgule est retiré : « Ursula, dévote de Nyx » devient « Ursula ».
+- **Révélé** : ils lisent la fiche, sans les passages entourés de `[MJ]` et `[/MJ]`. Le cadenas de l’éditeur ajoute ces repères. Un repère oublié cache la suite du texte.
+
+**PNJ rencontrés** liste tous les PNJ avec une case à cocher. Un PNJ non coché n’a pas de portrait sur la carte, chez le MJ non plus. Cocher un PNJ caché le passe en aperçu. Les joueurs voient sur la carte uniquement les bâtiments dont la fiche est visible ou qui abritent un PNJ rencontré. **Vue joueurs** affiche la réponse exacte du serveur à un joueur. Le dévoilement est commun à tous les joueurs de la campagne.
+
+**Limite :** les noms et descriptions courtes des lieux de la maquette (`carte/index.html`, `src/lib/carte-lieux.json`) et les illustrations sont dans le dépôt public. L’interface les cache, mais une personne qui fouille les fichiers du site peut les lire. N’y mettez aucun secret.
+
 Les onglets **Lieux**, **PNJ**, **Factions**, **Cosmogonie**, **Histoire**, **Cultures** et **Savoirs** organisent les fiches par thème. Chaque catégorie dispose des mêmes fonctions : création en brouillon, édition, publication, recherche, notes du groupe, illustration, suppression et restauration. Sur un petit écran, la barre d’onglets défile horizontalement pour garder toutes les catégories accessibles ; les libellés restent visibles même lorsque les icônes et les compteurs sont masqués.
 
 Dans le formulaire MJ, **Catégorie du lore** permet de choisir le thème d’une nouvelle fiche ou de reclasser une fiche existante. Après l’enregistrement, son onglet s’ouvre sur la fiche. Le reclassement conserve son état de publication, ses annotations et son illustration.
@@ -59,6 +71,8 @@ npm run build
 
 Vite utilise le chemin `/Compendium-Memoriae/`, adapté au dépôt GitHub Pages. Les variables facultatives `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` permettent d’utiliser un autre environnement (voir `.env.example`). `VITE_CAMPAIGN_ROOM` définit le salon utilisé automatiquement pour retrouver la campagne, avec `4SSU` par défaut. Ce code ne remplace pas les contrôles d’accès : les joueurs doivent déjà appartenir à un salon de la campagne dans Dice-Forge.
 
+La maquette `carte/index.html` et la liste `src/lib/carte-lieux.json` sont générées par `output/valombre-3d/js/assembler.mjs`, hors de ce dépôt. Ne les modifiez pas à la main.
+
 Les tests PostgreSQL tournent localement avec PGlite et des campagnes fictives. Ils vérifient les accès, la séparation des campagnes, les brouillons, l’auteur des notes, les conflits de version, la suppression des annotations et l’import transactionnel. Les vérifications des petits écrans sont décrites dans [docs/verification-interface.md](docs/verification-interface.md).
 
 ## Installation sur un autre projet
@@ -76,6 +90,8 @@ Appliquez ensuite `supabase/lore-types.sql`, après `supabase/annotations.sql`, 
 Appliquez `supabase/attachments.sql` pour activer les pièces jointes. Le script ajoute les réservations, les fonctions de sauvegarde avec fichiers, le bucket privé limité à 2 Mo et ses droits de dépôt/lecture/nettoyage. Il peut être réexécuté. Les anciens appels sans fichiers restent compatibles. Ces pièces jointes ne sont pas livrées dans le frontend ; les téléchargements passent par la session et un Blob local, sans URL publique.
 
 Appliquez `supabase/illustrations.sql` après les scripts précédents pour enregistrer le chemin de l’illustration depuis le formulaire MJ. Les pièces jointes sont facultatives pour ce complément. Les chemins publics utilisent `images/<catégorie>/<nom>.jpg` et n’exigent pas d’objet Supabase Storage. Les anciennes clés privées au format `<campagne>_<fiche>.jpg` ou `<campagne>/...` restent compatibles et gardent leurs contrôles de campagne et d’existence dans Storage. Les anciens clients qui omettent `imagePath` conservent l’image associée. Le script ne téléverse ni ne supprime de fichier Storage et peut être réexécuté.
+
+Appliquez enfin `supabase/devoilement.sql` pour les trois niveaux de dévoilement, les passages réservés et les PNJ sur la carte. Il peut être réexécuté. Les fiches déjà publiées restent révélées, les brouillons restent cachés. Le filtrage est fait par le serveur dans `cm_list_fiches` et `cm_get_fiche`. Si vous réexécutez un autre script, relancez ensuite celui-ci : `deletion.sql` et `images.sql` remplacent les mêmes fonctions. Tant qu’il n’est pas installé, le site garde l’ancien fonctionnement et aucun PNJ n’apparaît sur la carte.
 
 Le MJ peut importer un export JSON privé depuis le bouton « Importer des fiches en brouillon » en bas de l’écran, qui ouvre une fenêtre dédiée. Chaque objet contient `id` (UUID), `type`, `name`, `subtitle`, `location`, `summary` et `description`. Le champ `type` accepte les valeurs suivantes :
 

@@ -14,6 +14,8 @@ export type CompendiumApi={
   loadAttachment?(path:string):Promise<Blob>;
   loadImage(path:string):Promise<Blob>;
   listFiches():Promise<Fiche[]>;
+  /** Réponse exacte d'un joueur, pour l'aperçu du MJ. */
+  listFichesAsPlayer():Promise<Fiche[]>;
   listDeletedFiches():Promise<Fiche[]>;
   deleteFiche(id:string,version:number):Promise<Fiche>;
   restoreFiche(id:string,version:number):Promise<Fiche>;
@@ -74,6 +76,7 @@ export function makeApi(context:CampaignContext):CompendiumApi{
       return data;
     },
     async listFiches(){return (await rpc<{fiches:Fiche[]}>('cm_list_fiches',{p_campaign})).fiches.map(remember);},
+    async listFichesAsPlayer(){return (await rpc<{fiches:Fiche[]}>('cm_list_fiches_as_player',{p_campaign})).fiches;},
     async listDeletedFiches(){return (await rpc<{fiches:Fiche[]}>('cm_list_deleted_fiches',{p_campaign})).fiches.map(remember);},
     async deleteFiche(p_id,p_expected_version){return (await rpc<{fiche:Fiche}>('cm_delete_fiche',{p_campaign,p_id,p_expected_version})).fiche;},
     async restoreFiche(p_id,p_expected_version){return (await rpc<{fiche:Fiche}>('cm_restore_fiche',{p_campaign,p_id,p_expected_version})).fiche;},
@@ -86,6 +89,7 @@ export function makeApi(context:CampaignContext):CompendiumApi{
         }
         p_fiche={...p_fiche,imagePath:path||null};
       }
+      if(p_fiche.reveal!==undefined)return remember((await rpc<{fiche:Fiche}>('cm_save_fiche_reveal',{p_campaign,p_id:p_id??null,p_expected_version:p_expected_version??null,p_fiche,p_attachment_ids:attachmentIds??null})).fiche);
       const result=(await rpc<{fiche:Fiche}>(attachmentIds===undefined?'cm_save_fiche':'cm_save_fiche_with_attachments',{p_campaign,p_id:p_id??null,p_expected_version:p_expected_version??null,p_fiche,...(attachmentIds===undefined?{}:{p_attachment_ids:attachmentIds})})).fiche;
       return remember(result);
     },

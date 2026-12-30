@@ -69,4 +69,24 @@ function publicIllustrations():Plugin{
   };
 }
 
-export default defineConfig({plugins:[react(),publicIllustrations()],publicDir:false,base:'/Compendium-Memoriae/',resolve:{alias:{'@':fileURLToPath(new URL('./src',import.meta.url))}},server:{host:'127.0.0.1'}});
+/** Maquette 3D : une page autonome, générée par output/valombre-3d/js/assembler.mjs. */
+function carte():Plugin{
+  const file=fileURLToPath(new URL('./carte/index.html',import.meta.url));
+  return {
+    name:'compendium-carte',
+    async generateBundle(){this.emitFile({type:'asset',fileName:'carte/index.html',source:await readFile(file)});},
+    configureServer(server){
+      const path=`${server.config.base.replace(/\/$/,'')}/carte/index.html`;
+      server.middlewares.use((request,response,next)=>{
+        if(request.url?.split(/[?#]/,1)[0]!==path)return next();
+        void readFile(file).then(page=>{
+          response.setHeader('Content-Type','text/html; charset=utf-8');
+          response.setHeader('Cache-Control','no-cache');
+          response.end(page);
+        }).catch(next);
+      });
+    },
+  };
+}
+
+export default defineConfig({plugins:[react(),publicIllustrations(),carte()],publicDir:false,base:'/Compendium-Memoriae/',resolve:{alias:{'@':fileURLToPath(new URL('./src',import.meta.url))}},server:{host:'127.0.0.1'}});

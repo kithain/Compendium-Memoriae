@@ -1,0 +1,423 @@
+{
+ "districts": [
+  {
+   "id": "hauteurs",
+   "name": "Hauteurs de Valombre"
+  },
+  {
+   "id": "savoir",
+   "name": "Quartier du Savoir"
+  },
+  {
+   "id": "centre",
+   "name": "Centre Civique"
+  },
+  {
+   "id": "terrasses",
+   "name": "Terrasses Naines"
+  },
+  {
+   "id": "vieille",
+   "name": "Vieille Ville"
+  },
+  {
+   "id": "avant",
+   "name": "Tisserands avant Nyx"
+  },
+  {
+   "id": "cimetiere",
+   "name": "Cimetière des Terrasses"
+  },
+  {
+   "id": "abords",
+   "name": "Abords"
+  }
+ ],
+ "places": [
+  {
+   "id": "beffroi",
+   "district": "hauteurs",
+   "name": "Beffroi de la Marchande",
+   "text": "Tour-horloge de la Guilde, une quarantaine de mètres. Quatre cadrans et une cloche règlent les heures et les marchés. Du toit, on voit la Place, l'Université, les Terrasses et les routes.",
+   "proposal": 0
+  },
+  {
+   "id": "manoir",
+   "district": "hauteurs",
+   "name": "Manoir du Bourgmestre",
+   "text": "Demeure officielle, cour fermée et jardin clos à l'arrière. Secrétaires dans l'aile latérale.",
+   "proposal": 0
+  },
+  {
+   "id": "coren",
+   "district": "hauteurs",
+   "name": "Maison des Coren",
+   "text": "Immeuble des Hauteurs. L'appartement des Coren occupe le troisième étage, inhabité depuis plusieurs années.",
+   "proposal": 0
+  },
+  {
+   "id": "marchand",
+   "district": "hauteurs",
+   "name": "Quartier Marchand Haut",
+   "text": "Quartier riche, rues propres, boutiques sur les avenues et petits jardins entre les bâtiments.",
+   "proposal": 0
+  },
+  {
+   "id": "doulcet",
+   "district": "hauteurs",
+   "name": "Boutique Marenne Doulcet",
+   "text": "Devanture bleue. Étoffes, bijoux, épices et parfums de Caldris et d'autres cités.",
+   "proposal": 1
+  },
+  {
+   "id": "tour",
+   "district": "savoir",
+   "name": "Tour Arcanique",
+   "text": "La plus haute tour de l'Université. Étages bas ordinaires, salles d'étude et bibliothèques plus haut.",
+   "proposal": 0
+  },
+  {
+   "id": "coeur",
+   "district": "savoir",
+   "name": "Cœur de l'Université",
+   "text": "Cour centrale et amphithéâtres. Étudiants et enseignants s'y croisent au son des cloches, toutes les heures.",
+   "proposal": 0
+  },
+  {
+   "id": "aster",
+   "district": "savoir",
+   "name": "Maison Aster",
+   "text": "Résidence bleu nuit et argent. « Plus haut que nos maîtres. »",
+   "proposal": 1
+  },
+  {
+   "id": "valcour",
+   "district": "savoir",
+   "name": "Maison Valcour",
+   "text": "Résidence pourpre sombre et or, chambres individuelles et salons luxueux. « Rien ne nous est fermé. »",
+   "proposal": 1
+  },
+  {
+   "id": "vernier",
+   "district": "savoir",
+   "name": "Maison Vernier",
+   "text": "Résidence vert bouteille et crème, salle commune de débats. « Aucun savoir ne se possède seul. »",
+   "proposal": 1
+  },
+  {
+   "id": "penne",
+   "district": "savoir",
+   "name": "Librairie Penne",
+   "text": "Livres, parchemin, encre et matériel d'étude, près de l'entrée de l'Université.",
+   "proposal": 1
+  },
+  {
+   "id": "mairie",
+   "district": "centre",
+   "name": "Hôtel de Ville",
+   "text": "Siège du Conseil, salle en hémicycle. Scribes, messagers et pétitionnaires dans les couloirs. Entrées surveillées par une patrouille humaine et naine.",
+   "proposal": 0
+  },
+  {
+   "id": "cathedrale",
+   "district": "centre",
+   "name": "Cathédrale Saint-Aldric",
+   "text": "Deux flèches, vitraux de Saint-Aldric, tombeaux des fondateurs. Portail de bronze forgé par les Nains.",
+   "proposal": 0
+  },
+  {
+   "id": "place",
+   "district": "centre",
+   "name": "Place de la Fondation",
+   "text": "Statue des fondateurs humains sur d'anciens blocs nains. Estrade devant l'Hôtel de Ville pour les proclamations et les exécutions.",
+   "proposal": 0
+  },
+  {
+   "id": "devotion",
+   "district": "centre",
+   "name": "Échoppe de Dévotion du Parvis",
+   "text": "Étal contre la cathédrale : cierges, médailles, amulettes, rubans et eau lustrale. Fermé pendant les offices.",
+   "proposal": 1
+  },
+  {
+   "id": "concorde",
+   "district": "centre",
+   "name": "Palais de la Concorde",
+   "text": "Tribunal bâti sur des fondations naines. Entrées séparées pour le public, les magistrats et les prisonniers.",
+   "proposal": 1
+  },
+  {
+   "id": "abattoir",
+   "district": "vieille",
+   "name": "Grand Abattoir",
+   "text": "Halle de brique, enclos à bêtes et rigoles rougies. La viande de la cité passe par ici.",
+   "proposal": 2
+  },
+  {
+   "id": "teinturerie",
+   "district": "vieille",
+   "name": "Grande Teinturerie",
+   "text": "Cuves fumantes, bassins colorés et longues travées d'étoffes à sécher.",
+   "proposal": 2
+  },
+  {
+   "id": "tannerie",
+   "district": "vieille",
+   "name": "Tannerie et fonderie de suif",
+   "text": "Fosses à tan, peaux tendues sur des cadres et chaudrons de graisse. L'odeur porte loin.",
+   "proposal": 2
+  },
+  {
+   "id": "entrepots",
+   "district": "vieille",
+   "name": "Grands Entrepôts",
+   "text": "Deux longues halles de stockage, avec palans, quais de chargement et chariots.",
+   "proposal": 2
+  },
+  {
+   "id": "cafe",
+   "district": "avant",
+   "name": "Café de Néris",
+   "text": "Café d'angle sur la Rue des Tisserands, tout près de la Place du Puits.",
+   "proposal": 0
+  },
+  {
+   "id": "logis",
+   "district": "avant",
+   "name": "Logis de Néris",
+   "text": "Maison d'habitation modeste, de l'autre côté de la ruelle.",
+   "proposal": 0
+  },
+  {
+   "id": "loyers",
+   "district": "avant",
+   "name": "Maison des Loyers",
+   "text": "Bâtiment d'administration en deux ailes, avec cour murée et grille sur la rue.",
+   "proposal": 0
+  },
+  {
+   "id": "teint",
+   "district": "avant",
+   "name": "Ateliers des teinturiers",
+   "text": "Cour ouverte : cuves de teinture, hangars de bois et étoffes à sécher.",
+   "proposal": 0
+  },
+  {
+   "id": "puits",
+   "district": "avant",
+   "name": "Place du Puits",
+   "text": "Petite place avec son puits, un grand arbre, quelques étals et des bancs.",
+   "proposal": 0
+  },
+  {
+   "id": "banque",
+   "district": "centre",
+   "name": "Grande Banque",
+   "text": "Façade à colonnes sur la Place de la Fondation : dépôts, prêts et lettres de crédit.",
+   "proposal": 2
+  },
+  {
+   "id": "bourse",
+   "district": "centre",
+   "name": "Bourse des Métaux",
+   "text": "Argent, minerai et parts de convois s'y négocient sous la verrière.",
+   "proposal": 2
+  },
+  {
+   "id": "notaires",
+   "district": "centre",
+   "name": "Chambre des Notaires",
+   "text": "Actes de vente, contrats, successions et titres de propriété.",
+   "proposal": 2
+  },
+  {
+   "id": "avocats",
+   "district": "centre",
+   "name": "Cour des Avocats",
+   "text": "Cabinets d'avocats autour d'une cour fermée, à deux pas du Palais de la Concorde.",
+   "proposal": 2
+  },
+  {
+   "id": "assureurs",
+   "district": "centre",
+   "name": "Maison des Assureurs",
+   "text": "Couverture des convois, des cargaisons et des incendies.",
+   "proposal": 2
+  },
+  {
+   "id": "prison",
+   "district": "centre",
+   "name": "Prison du Conseil",
+   "text": "Cellules froides autour d'une cour, aile haute pour les détenus importants. Bâtie au-dessus d'anciens cachots nains.",
+   "proposal": 0
+  },
+  {
+   "id": "temple",
+   "district": "terrasses",
+   "name": "Temple-Forgeron de Smednir",
+   "text": "Principal temple de Smednir, creusé dans la pente. Sa forge centrale brûle jour et nuit.",
+   "proposal": 0
+  },
+  {
+   "id": "thorgar",
+   "district": "terrasses",
+   "name": "Forge de Thorgar",
+   "text": "Atelier du Temple-Forgeron, grande ouverture sur une rue latérale fermée par des volets métalliques.",
+   "proposal": 1
+  },
+  {
+   "id": "pterr",
+   "district": "terrasses",
+   "name": "Place des Terrasses",
+   "text": "Carrefour des commerces, du Temple et de la mine, autour d'un brasero. Échoppes et panneau d'annonces de la Guilde.",
+   "proposal": 0
+  },
+  {
+   "id": "forgefer",
+   "district": "terrasses",
+   "name": "Armurerie Forgefer",
+   "text": "Atelier-boutique adossé au mur de soutènement de la Place des Terrasses. Armes et armures naines.",
+   "proposal": 1
+  },
+  {
+   "id": "marteau",
+   "district": "terrasses",
+   "name": "Le Marteau d'Étain",
+   "text": "Taverne de mineurs, d'artisans et de chefs de guilde. Bière noire, pain et viande fumée.",
+   "proposal": 0
+  },
+  {
+   "id": "change",
+   "district": "terrasses",
+   "name": "Comptoir de Change",
+   "text": "Comptoir grillagé : monnaies, lettres de crédit et parts de cargaisons. Cours affichés chaque matin.",
+   "proposal": 0
+  },
+  {
+   "id": "mine",
+   "district": "terrasses",
+   "name": "Entrée de la Mine",
+   "text": "Poste de garde, rails et cage sur treuil à vapeur. Passage obligatoire des mineurs, visiteurs et chargements.",
+   "proposal": 0
+  },
+  {
+   "id": "pic",
+   "district": "vieille",
+   "name": "Auberge « Le Pic Brisé »",
+   "text": "Auberge bon marché à un carrefour. L'étage a été perdu dans un incendie.",
+   "proposal": 0
+  },
+  {
+   "id": "ruelle",
+   "district": "vieille",
+   "name": "Armurerie de la Ruelle",
+   "text": "Bouclier rouge cabossé en enseigne, près du Pic Brisé. Armes réparées et armures d'occasion.",
+   "proposal": 1
+  },
+  {
+   "id": "tiss",
+   "district": "vieille",
+   "name": "Quartier des Tisserands",
+   "text": "L'ancien quartier a été rasé pendant la Nuit de Nyx, il y a trente ans. Entrepôts et ateliers polluants ont pris les grands terrains vides. Des taudis de planches, de toile et de tuiles récupérées se serrent autour, entre les pans de murs. Le bouton « Tisserands avant Nyx » montre le quartier d'autrefois.",
+   "proposal": 0
+  },
+  {
+   "id": "ursula",
+   "district": "vieille",
+   "name": "Apothicairerie d'Ursula",
+   "text": "Remèdes et consultations pour ceux qui ne peuvent payer l'Université.",
+   "proposal": 1
+  },
+  {
+   "id": "malades",
+   "district": "vieille",
+   "name": "Quartier des Malades",
+   "text": "Immeubles délabrés, cuisines et points d'eau partagés.",
+   "proposal": 1
+  },
+  {
+   "id": "retours",
+   "district": "vieille",
+   "name": "Maison des Retours",
+   "text": "Blanchisserie de la Vieille Ville.",
+   "proposal": 0
+  },
+  {
+   "id": "fendrel",
+   "district": "vieille",
+   "name": "Herboristerie de Fendrel",
+   "text": "Herbes sèches et remèdes à bas prix.",
+   "proposal": 1
+  },
+  {
+   "id": "tibbet",
+   "district": "vieille",
+   "name": "Cordonnerie Tibbet",
+   "text": "Établi, outils et lampe. Réparations à crédit.",
+   "proposal": 1
+  },
+  {
+   "id": "basses",
+   "district": "vieille",
+   "name": "Ruelles Basses",
+   "text": "Passages serrés entre ateliers, logements et cours, parfois trop étroits pour se croiser.",
+   "proposal": 0
+  },
+  {
+   "id": "pvv",
+   "district": "vieille",
+   "name": "Porte de la Vieille Ville",
+   "text": "Porte sud-ouest de la cité, vers la Vieille Route Marchande.",
+   "proposal": 0
+  },
+  {
+   "id": "thanes",
+   "district": "cimetiere",
+   "name": "Terrasses des Six Thanes",
+   "text": "Six gradins de tombes et de dalles de granit, entretenus par les familles et le Temple.",
+   "proposal": 0
+  },
+  {
+   "id": "seuil",
+   "district": "cimetiere",
+   "name": "Mausolée du Seuil",
+   "text": "Édifice circulaire au bas du cimetière, porte de pierre runique.",
+   "proposal": 0
+  },
+  {
+   "id": "pmine",
+   "district": "cimetiere",
+   "name": "Porte de la Mine",
+   "text": "Porte basse du cimetière, sur le chemin des Profondeurs.",
+   "proposal": 0
+  },
+  {
+   "id": "rnord",
+   "district": "abords",
+   "name": "Route des Hauteurs",
+   "text": "Sort de la cité par le nord, vers les Monts d'Argent.",
+   "proposal": 0
+  },
+  {
+   "id": "rest",
+   "district": "abords",
+   "name": "Route de l'Est",
+   "text": "Vers les cols de l'Est et Caldris.",
+   "proposal": 0
+  },
+  {
+   "id": "rso",
+   "district": "abords",
+   "name": "Vieille Route Marchande",
+   "text": "Descend vers le sud-ouest, les plaines et la Forêt des Brumes.",
+   "proposal": 0
+  },
+  {
+   "id": "rprof",
+   "district": "abords",
+   "name": "Chemin des Profondeurs",
+   "text": "Longe la Vieille Ville et contourne le cimetière.",
+   "proposal": 0
+  }
+ ]
+}

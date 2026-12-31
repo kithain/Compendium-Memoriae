@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react';
 import {fileURLToPath} from 'node:url';
 import {lstat,readdir,readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import {PUBLIC_IMAGE_CATEGORIES,isJpeg,publicImagePath} from './src/lib/image-paths';
 
 const publicRoot=fileURLToPath(new URL('./public',import.meta.url));
@@ -89,4 +91,7 @@ function carte():Plugin{
   };
 }
 
-export default defineConfig({plugins:[react(),publicIllustrations(),carte()],publicDir:false,base:'/Compendium-Memoriae/',resolve:{alias:{'@':fileURLToPath(new URL('./src',import.meta.url))}},server:{host:'127.0.0.1'}});
+/* Change avec le contenu de la carte : le navigateur ne garde pas l'ancienne après une publication */
+const carteVersion=createHash('sha256').update(readFileSync(new URL('./carte/index.html',import.meta.url))).digest('hex').slice(0,10);
+
+export default defineConfig({define:{__CARTE_VERSION__:JSON.stringify(carteVersion)},plugins:[react(),publicIllustrations(),carte()],publicDir:false,base:'/Compendium-Memoriae/',resolve:{alias:{'@':fileURLToPath(new URL('./src',import.meta.url))}},server:{host:'127.0.0.1'}});

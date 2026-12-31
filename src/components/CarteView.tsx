@@ -60,5 +60,5 @@ export default function CarteView({map,index,limited,target,visible,walk,placing
   useEffect(()=>{if(ready)send({type:'pause',oui:!visible});},[ready,visible,send]);
   useEffect(()=>{if(ready&&walk)send({type:'descendre',id:walk.id});},[ready,walk,send]);
 
-  return <iframe ref={frame} className="carte-frame" title="Maquette 3D de Valombre" src={`${import.meta.env.BASE_URL}carte/index.html?compendium`}/>;
+  return <iframe ref={frame} className="carte-frame" title="Maquette 3D de Valombre" src={`${import.meta.env.BASE_URL}carte/index.html?compendium&v=${__CARTE_VERSION__}`}/>;
 }

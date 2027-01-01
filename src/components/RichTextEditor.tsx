@@ -4,6 +4,7 @@ import StructuredContent from './StructuredContent';
 import {parseStructuredContent} from '../lib/organigrammes';
 import {parseMarkdownTables} from '../lib/tableaux';
 import {parseFormattingBlocks, safeFormattingUrl} from '../lib/formatting';
+import {listSelectedLines} from '../lib/listes-visuelles';
 import '../styles/editor.css';
 
 export type RichTextEditorProps = {
@@ -271,7 +272,10 @@ export default function RichTextEditor({id, value, onChange, label='Texte', maxL
     }
     restoreSelection();
     document.execCommand('styleWithCSS', false, 'false');
-    document.execCommand(action, false, argument);
+    const list = action === 'insertUnorderedList' || action === 'insertOrderedList';
+    const selection = window.getSelection();
+    if(!list || !visualRef.current || !selection?.rangeCount
+      || !listSelectedLines(visualRef.current, selection.getRangeAt(0), action === 'insertOrderedList')) document.execCommand(action, false, argument);
     commitVisual();
     rememberSelection();
   }

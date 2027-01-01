@@ -7,7 +7,11 @@
 @import "./styles/wiki.css";
 .structured-content-plain{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9;margin:0 0 20px}
 .structured-heading{font-family:'Segoe UI',Arial,sans-serif;font-weight:600;line-height:1.4;margin:18px 0 12px}
-.structured-list{padding-left:24px;margin:12px 0 20px;line-height:1.8;overflow-wrap:anywhere}
+.structured-list{padding-left:2em;margin:12px 0 20px;line-height:1.8;overflow-wrap:anywhere}
+/* Tailwind retire les marqueurs de toutes les listes : on les rétablit dans les textes et l’éditeur. */
+ul.structured-list,.rich-editor-visual ul{list-style:disc outside}
+ol.structured-list,.rich-editor-visual ol{list-style:decimal outside}
+.rich-editor-visual :is(ul,ol){padding-left:2em;margin:8px 0 12px}
 .structured-quote{border-left:3px solid #b89964;padding:6px 14px;margin:14px 0 20px;white-space:pre-wrap;font-style:italic;overflow-wrap:anywhere}
 .structured-code{font-family:Consolas,'Courier New',monospace;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:#456c750c;border:1px solid #c6d2cf;border-radius:4px;font-size:14px}
 .structured-link{color:#285f89;text-decoration:underline;overflow-wrap:anywhere}

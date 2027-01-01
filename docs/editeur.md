@@ -18,4 +18,6 @@ Chaque joueur peut modifier les pièces jointes de ses propres notes ; les fichi
 
 Pour activer le dépôt en ligne, appliquer [attachments.sql](../supabase/attachments.sql) après les scripts existants, puis publier le frontend. L’éditeur et les essais locaux fonctionnent avec une API en mémoire sans changer la base distante.
 
+Pour afficher une image dans le texte, ouvrez l’onglet **Texte** et écrivez `![Blason|110](images/factions/blason-durmgar.jpg)`. Le premier mot décrit l’image, le nombre donne sa largeur en pixels (de 16 à 800, facultatif). Dans un tableau, écrivez `\|` au lieu de `|` avant la largeur. L’image doit être un JPG déjà publié dans `public/images/`, comme pour une illustration. Un clic l’ouvre en grand. Une image d’un autre site reste affichée comme du texte.
+
 Les liens sont limités aux adresses `https://`, `http://` et `mailto:`. Le HTML collé dans l’éditeur est ramené à son texte; il ne devient pas du code exécutable.

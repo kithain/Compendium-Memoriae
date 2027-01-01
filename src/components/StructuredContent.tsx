@@ -1,17 +1,19 @@
 import {parseStructuredContent, type OrganigrammeCallout} from '../lib/organigrammes';
 import {parseMarkdownTables} from '../lib/tableaux';
 import {LinkedText} from './WikiLinks';
+import TextImage from './TextImage';
 import {parseFormattingBlocks, parseInlineFormatting, type InlineFormattingNode} from '../lib/formatting';
 
-function InlineNodes({nodes}:{nodes:InlineFormattingNode[]}) {
+function InlineNodes({nodes, linked=false}:{nodes:InlineFormattingNode[];linked?:boolean}) {
   return <>{nodes.map((node, index) => {
     switch(node.kind) {
       case 'text': return <LinkedText key={index} text={node.text}/>;
       case 'code': return <code key={index}>{node.text}</code>;
-      case 'strong': return <strong key={index}><InlineNodes nodes={node.children}/></strong>;
-      case 'emphasis': return <em key={index}><InlineNodes nodes={node.children}/></em>;
-      case 'strike': return <s key={index}><InlineNodes nodes={node.children}/></s>;
-      case 'link': return <a key={index} className="structured-link" href={node.href} rel="noopener noreferrer"><InlineNodes nodes={node.children}/></a>;
+      case 'strong': return <strong key={index}><InlineNodes nodes={node.children} linked={linked}/></strong>;
+      case 'emphasis': return <em key={index}><InlineNodes nodes={node.children} linked={linked}/></em>;
+      case 'strike': return <s key={index}><InlineNodes nodes={node.children} linked={linked}/></s>;
+      case 'link': return <a key={index} className="structured-link" href={node.href} rel="noopener noreferrer"><InlineNodes nodes={node.children} linked/></a>;
+      case 'image': return <TextImage key={index} path={node.path} alt={node.alt} width={node.width} linked={linked}/>;
     }
   })}</>;
 }

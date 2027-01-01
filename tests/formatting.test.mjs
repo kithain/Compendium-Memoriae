@@ -23,6 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 const module = {exports:{}};
 new Function('require', 'module', 'exports', componentJS)(name => ({
   '../lib/formatting':formatting, '../lib/organigrammes':diagrams, '../lib/tableaux':tables, './WikiLinks':{LinkedText:({text}) => text},
+  './TextImage':{default:({path, alt, width, linked}) => React.createElement('img', {src:path, alt, width, 'data-linked':String(linked)})},
 })[name] ?? nodeRequire(name), module, module.exports);
 const StructuredContent = module.exports.default;
 const render = text => renderToStaticMarkup(React.createElement(StructuredContent, {text}));
@@ -104,4 +105,22 @@ test('formatting, tables and diagrams coexist without changing order or malforme
   const fallback = render(malformed);
   assert.doesNotMatch(fallback, /<table(?:\s|>)/);
   assert.ok(fallback.includes(malformed));
+});
+
+test('site images render in text, tables and links, with an optional width', () => {
+  const path = 'images/factions/blason-durmgar.jpg';
+  assert.deepEqual(parseInlineFormatting(`![Blason|110](${path})`), [{kind:'image', path, alt:'Blason', width:110}]);
+  assert.deepEqual(parseInlineFormatting(`a ![Un \\*blason\\*](${path}) b`), [
+    {kind:'text', text:'a '}, {kind:'image', path, alt:'Un *blason*'}, {kind:'text', text:' b'}]);
+  const table = render(`| Nom | Blason |\n| --- | --- |\n| Durmgar | ![Blason\\|110](${path}) Forges |`);
+  assert.match(table, /<td><img[^>]*width="110"[^>]*\/> Forges<\/td>/);
+  assert.match(render(`[![Blason](${path})](https://example.com)`), /<a[^>]*><img[^>]*data-linked="true"[^>]*\/><\/a>/);
+});
+
+test('images outside the published folders stay visible text', () => {
+  for(const source of ['![x](https://example.com/a.jpg)', '![x](images/../secret.jpg)', '![x](images/autres/a.jpg)',
+    '![x](/images/pnj/a.jpg)', '![x](images/pnj/a.png)', '![x](images/pnj/a.jpg?q=1)', '![x](javascript:alert(1))',
+    '![x|5000](images/pnj/a.jpg)', '![x|2](images/pnj/a.jpg)']) {
+    assert.deepEqual(parseInlineFormatting(source), [{kind:'text', text:source}], source);
+  }
 });

@@ -1,7 +1,8 @@
 export type InlineFormattingNode =
   | {kind:'text' | 'code'; text:string}
   | {kind:'strong' | 'emphasis' | 'strike'; children:InlineFormattingNode[]}
-  | {kind:'link'; href:string; children:InlineFormattingNode[]};
+  | {kind:'link'; href:string; children:InlineFormattingNode[]}
+  | {kind:'image'; path:string; alt:string; width?:number};
 
 export type FormattingBlock =
   | {kind:'text'; text:string; source:string; literal?:boolean}
@@ -12,6 +13,20 @@ export type FormattingBlock =
 
 const MAX_INLINE_DEPTH = 12;
 const ESCAPABLE = /[\\`*{}[\]()#+\-.!_>~|]/;
+
+// Same contract as publicImagePath: only the site's own published JPGs, never a remote address.
+const SITE_IMAGE = /^images\/(?:lieux|pnj|factions|cosmogonie|histoire|cultures|savoirs)\/[A-Za-z0-9][A-Za-z0-9._-]*\.jpg$/;
+export const IMAGE_WIDTH = {min:16, max:800} as const;
+
+/** `![Alt|width](images/category/name.jpg)`, with the optional width written as in Obsidian. */
+function siteImage(label:string, path:string):InlineFormattingNode | null {
+  if(path.length > 512 || !SITE_IMAGE.test(path)) return null;
+  const size = label.match(/^([\s\S]*)\|(\d{1,4})$/);
+  const width = size ? Number(size[2]) : undefined;
+  if(width !== undefined && (width < IMAGE_WIDTH.min || width > IMAGE_WIDTH.max)) return null;
+  const alt = (size ? size[1] : label).replace(/\\([\\`*{}[\]()#+\-.!_>~|])/g, '$1').trim();
+  return width === undefined ? {kind:'image', path, alt} : {kind:'image', path, alt, width};
+}
 
 /** Links are explicit and limited to protocols a reader can safely navigate. */
 export function safeFormattingUrl(value:string):string | null {
@@ -121,12 +136,17 @@ export function parseInlineFormatting(text:string, depth = 0):InlineFormattingNo
       if(labelEnd !== -1 && text[labelEnd + 1] === '(') {
         const end = destinationEnd(text, labelEnd + 2);
         if(end !== -1) {
-          const href = safeFormattingUrl(text.slice(labelEnd + 2, end).replace(/\\([()\\])/g, '$1'));
-          if(href && !image && labelEnd > labelStart) {
+          const destination = text.slice(labelEnd + 2, end).replace(/\\([()\\])/g, '$1');
+          const picture = image ? siteImage(text.slice(labelStart, labelEnd), destination) : null;
+          const href = safeFormattingUrl(destination);
+          if(picture) {
+            flush();
+            nodes.push(picture);
+          } else if(href && !image && labelEnd > labelStart) {
             flush();
             nodes.push({kind:'link', href, children:parseInlineFormatting(text.slice(labelStart, labelEnd), depth + 1)});
           } else {
-            // Images are attachment resources, never implicit external requests.
+            // Any other image stays visible text: a fiche never makes an external request.
             plain += text.slice(index, end + 1);
           }
           index = end + 1;

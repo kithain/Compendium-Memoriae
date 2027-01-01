@@ -32,7 +32,7 @@ const componentJS = ts.transpileModule(componentSource, {
 const nodeRequire = createRequire(import.meta.url);
 const module = {exports:{}};
 new Function('require', 'module', 'exports', componentJS)(
-  name => name === '../lib/organigrammes' ? parser : name === '../lib/tableaux' ? tables : name === '../lib/formatting' ? formatting : name === './WikiLinks' ? {LinkedText:({text}) => text} : nodeRequire(name), module, module.exports,
+  name => name === '../lib/organigrammes' ? parser : name === '../lib/tableaux' ? tables : name === '../lib/formatting' ? formatting : name === './TextImage' ? {default:() => null} : name === './WikiLinks' ? {LinkedText:({text}) => text} : nodeRequire(name), module, module.exports,
 );
 const StructuredContent = module.exports.default;
 

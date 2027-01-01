@@ -4,6 +4,7 @@ import StructuredContent from './StructuredContent';
 import {parseStructuredContent} from '../lib/organigrammes';
 import {parseMarkdownTables} from '../lib/tableaux';
 import {parseFormattingBlocks, safeFormattingUrl} from '../lib/formatting';
+import {publicImagePath} from '../lib/image-paths';
 import {listSelectedLines} from '../lib/listes-visuelles';
 import '../styles/editor.css';
 
@@ -68,6 +69,12 @@ function serializeNode(node:Node):string {
   const content = () => serializeChildren(node);
   const tag = node.tagName.toLowerCase();
   if(tag === 'br') return '\n';
+  if(tag === 'img') {
+    // Only images already written by the renderer are kept. A pasted image has no site path.
+    const path = publicImagePath(node.dataset.imagePath ?? '');
+    const width = node.dataset.imageWidth;
+    return path ? `![${escapeMarkdownText(node.getAttribute('alt') ?? '')}${width ? `|${width}` : ''}](${path})` : '';
+  }
   if(tag === 'strong' || tag === 'b') return `**${content()}**`;
   if(tag === 'em' || tag === 'i') return `*${content()}*`;
   if(tag === 's' || tag === 'del') return `~~${content()}~~`;

@@ -70,3 +70,17 @@
 .structured-content .structured-table [data-align="right"] {
   text-align: right;
 }
+
+/* Images du site placées dans un texte. */
+.structured-content .structured-image {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+  vertical-align: middle;
+}
+
+.structured-content .structured-table .structured-image {
+  display: block;
+  margin: 0 0 6px;
+}

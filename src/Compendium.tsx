@@ -590,8 +590,8 @@ export default function Compendium({
 
   async function deleteNote() {
     const target = noteDeleteTarget;
-    if (!target || !selected || target.ficheId !== selected.id || !target.canDelete
-        || target.deletedAt || busy || noteDeleteInFlight.current) return;
+    if (!target || !selected || target.ficheId !== selected.id || !gmView && (!target.canDelete || target.deletedAt)
+        || busy || noteDeleteInFlight.current) return;
     noteDeleteInFlight.current = true;
     const generation = lifecycle.current;
     const currentApi = api;
@@ -599,17 +599,17 @@ export default function Compendium({
     ++listGeneration.current;
     setLoading(false); setNoteLoading(false); setNoteDeleting(true); setNoteDeleteError('');
     try {
-      const result = await currentApi.deleteAnnotation({ficheId: target.ficheId, id: target.id, version: target.version});
+      const result = await currentApi[gmView ? 'purgeAnnotation' : 'deleteAnnotation']({ficheId: target.ficheId, id: target.id, version: target.version});
       if (!mounted.current || lifecycle.current !== generation || apiRef.current !== currentApi) return;
       setAnnotations(result);
       setFiches(previous => previous.map(fiche => fiche.id === target.ficheId
         ? {...fiche, annotationCount: result.length} : fiche));
       if (editingAnnotation?.id === target.id) resetNote();
       setNoteDeleteTarget(null);
-      toast.success('Votre message a été supprimé.');
+      toast.success(gmView ? 'Message effacé.' : 'Votre message a été supprimé.');
     } catch (cause) {
       if (mounted.current && lifecycle.current === generation && apiRef.current === currentApi) {
-        setNoteDeleteError(message(cause, 'Suppression impossible. Votre message est conservé.'));
+        setNoteDeleteError(message(cause, 'Suppression impossible. Le message est conservé.'));
       }
     } finally {
       noteDeleteInFlight.current = false;
@@ -798,7 +798,7 @@ export default function Compendium({
               {noteLoading ? <p className="annotation-help" role="status">Chargement des notes…</p> : annotations.length ? <div className="annotation-list">{annotations.map(note =>
                 <article key={note.id} className={`annotation${note.deletedAt ? ' annotation-deleted' : ''}`}><header><div className="annotation-author"><strong>{note.author}</strong><time dateTime={note.deletedAt || note.updatedAt} title={`${note.deletedAt ? 'Supprimé le ' : note.updatedAt !== note.createdAt ? 'Modifiée le ' : ''}${stamp(note.deletedAt || note.updatedAt)}`} aria-label={`${note.deletedAt ? 'Supprimé le ' : note.updatedAt !== note.createdAt ? 'Modifiée le ' : ''}${stamp(note.deletedAt || note.updatedAt)}`}>{noteDate(note.deletedAt || note.updatedAt)}</time></div><div className="annotation-tools">{note.canEdit && !note.deletedAt && <button className="icon-button" aria-label={`Modifier votre annotation du ${stamp(note.updatedAt)}`} onClick={() => guard(() => {
                   discardPending(noteFiles,editingAnnotation?.attachments??[]); noteFicheId.current = note.ficheId; setEditingAnnotation(note); const parts = splitNoteKind(note.body); setAnnotationBody(parts.text); setNoteKind(parts.kind); setNoteFiles(note.attachments??[]); setNoteError('');
-                })} disabled={busy}><Pencil size={15} /></button>}{note.canDelete && !note.deletedAt && <button className="icon-button danger" aria-label={`Supprimer votre annotation du ${stamp(note.updatedAt)}`} disabled={busy} onClick={event => {noteDeleteTrigger.current = event.currentTarget; setNoteDeleteError(''); setNoteDeleteTarget(note);}}><Trash2 size={15}/></button>}</div></header>{note.deletedAt?<p>Message supprimé par l’utilisateur.</p>:<><NoteText body={note.body} links={wikiLinks}/><AttachmentList files={note.attachments??[]} load={api.loadAttachment}/></>}</article>,
+                })} disabled={busy}><Pencil size={15} /></button>}{(gmView || note.canDelete && !note.deletedAt) && <button className="icon-button danger" aria-label={gmView ? `Effacer le message de ${note.author} du ${stamp(note.updatedAt)}` : `Supprimer votre annotation du ${stamp(note.updatedAt)}`} disabled={busy} onClick={event => {noteDeleteTrigger.current = event.currentTarget; setNoteDeleteError(''); setNoteDeleteTarget(note);}}><Trash2 size={15}/></button>}</div></header>{note.deletedAt?<p>Message supprimé par l’utilisateur.</p>:<><NoteText body={note.body} links={wikiLinks}/><AttachmentList files={note.attachments??[]} load={api.loadAttachment}/></>}</article>,
               )}</div> : <p className="annotation-empty">Rien pour le moment. Notez ici ce que votre personnage a vu, entendu ou supposé : tout le groupe pourra le lire.</p>}
               <form className="annotation-form" onSubmit={event => { event.preventDefault(); void saveNote(); }}>
                 <div className="note-kinds" role="group" aria-label="Nature de la note">{[null, ...noteKinds].map(kind => <button key={kind ?? 'info'} type="button" aria-pressed={noteKind === kind} disabled={busy} onClick={() => setNoteKind(kind)}>{kind ?? 'Information'}</button>)}</div>
@@ -828,11 +828,11 @@ export default function Compendium({
         event.preventDefault();
         const trigger = noteDeleteTrigger.current;
         (trigger?.isConnected ? trigger : pageArea.current)?.focus({ preventScroll: true });
-      }}><AlertDialogHeader><AlertDialogTitle>Supprimer votre message ?</AlertDialogTitle><AlertDialogDescription>Le texte sera effacé. Votre nom, la date et la mention « Message supprimé par l’utilisateur » resteront visibles.</AlertDialogDescription></AlertDialogHeader>
+      }}><AlertDialogHeader><AlertDialogTitle>{gmView ? `Effacer le message de ${noteDeleteTarget?.author ?? ''} ?` : 'Supprimer votre message ?'}</AlertDialogTitle><AlertDialogDescription>{gmView ? 'Il disparaîtra pour tout le monde, sans laisser de trace. Cette action est définitive.' : 'Le texte sera effacé. Votre nom, la date et la mention « Message supprimé par l’utilisateur » resteront visibles.'}</AlertDialogDescription></AlertDialogHeader>
         {noteDeleteTarget && <p className="annotation-delete-preview">{noteDeleteTarget.body.length > 200 ? `${noteDeleteTarget.body.slice(0, 200)}…` : noteDeleteTarget.body}</p>}
         {noteDeleteTarget && editingAnnotation?.id === noteDeleteTarget.id && dirty && <p className="annotation-delete-warning">Les modifications en cours de ce message seront aussi abandonnées.</p>}
         {noteDeleteError && <p className="save-error" role="alert">{noteDeleteError}</p>}
-        <div className="dialog-actions"><AlertDialogCancel className="secondary" disabled={busy}>Conserver le message</AlertDialogCancel><AlertDialogAction ref={noteDeleteConfirm} className="primary danger" disabled={busy} onClick={event => {event.preventDefault(); void deleteNote();}}>{noteDeleting ? 'Suppression…' : 'Supprimer mon message'}</AlertDialogAction></div>
+        <div className="dialog-actions"><AlertDialogCancel className="secondary" disabled={busy}>Conserver le message</AlertDialogCancel><AlertDialogAction ref={noteDeleteConfirm} className="primary danger" disabled={busy} onClick={event => {event.preventDefault(); void deleteNote();}}>{noteDeleting ? 'Suppression…' : gmView ? 'Effacer le message' : 'Supprimer mon message'}</AlertDialogAction></div>
       </AlertDialogContent>
     </AlertDialog>
     <AlertDialog open={discard} onOpenChange={open => { setDiscard(open); if (!open) pending.current = null; }}>

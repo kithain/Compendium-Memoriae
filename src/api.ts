@@ -23,6 +23,8 @@ export type CompendiumApi={
   saveFiche(draft:FicheDraft,id?:string,version?:number,attachmentIds?:string[]):Promise<Fiche>;
   saveAnnotation(input:{ficheId:string;id?:string;body:string;version?:number;attachmentIds?:string[]}):Promise<Annotation[]>;
   deleteAnnotation(input:{ficheId:string;id:string;version:number}):Promise<Annotation[]>;
+  /** MJ : efface le message sans laisser de trace. */
+  purgeAnnotation(input:{ficheId:string;id:string;version:number}):Promise<Annotation[]>;
 };
 export function playerEmail(name:string){
   const value=name.trim();
@@ -34,7 +36,7 @@ export function playerEmail(name:string){
 async function rpc<T>(name:string,parameters:Record<string,unknown>):Promise<T>{
   const {data,error}=await supabase.rpc(name,parameters);
   if(error){
-    if(error.code==='PGRST202'||error.code==='42883')throw new Error(name.includes('attachment')?'Le dépôt de fichiers doit être activé par le MJ. Votre texte est conservé.':'La base Compendium doit être initialisée par le MJ avant la première utilisation.');
+    if(error.code==='PGRST202'||error.code==='42883')throw new Error(name==='cm_purge_annotation'?'L’effacement par le MJ n’est pas encore activé : exécutez supabase/effacement-mj.sql dans Supabase.':name.includes('attachment')?'Le dépôt de fichiers doit être activé par le MJ. Votre texte est conservé.':'La base Compendium doit être initialisée par le MJ avant la première utilisation.');
     if(error.code==='40001')throw new Error(error.message);
     if(error.code==='42501')throw new Error(error.message||'Action non autorisée pour ce compte.');
     throw new Error(error.message||'Enregistrement indisponible. Votre texte est conservé.');
@@ -94,6 +96,7 @@ export function makeApi(context:CampaignContext):CompendiumApi{
       return remember(result);
     },
     async saveAnnotation({ficheId:p_fiche,id:p_id,body:p_body,version:p_expected_version,attachmentIds}){return (await rpc<{annotations:Annotation[]}>(attachmentIds===undefined?'cm_save_annotation':'cm_save_annotation_with_attachments',{p_campaign,p_fiche,p_id:p_id??null,p_expected_version:p_expected_version??null,p_body,...(attachmentIds===undefined?{}:{p_attachment_ids:attachmentIds})})).annotations;},
+    async purgeAnnotation({ficheId:p_fiche,id:p_id,version:p_expected_version}){return (await rpc<{annotations:Annotation[]}>('cm_purge_annotation',{p_campaign,p_fiche,p_id,p_expected_version})).annotations;},
     async deleteAnnotation({ficheId:p_fiche,id:p_id,version:p_expected_version}){return (await rpc<{annotations:Annotation[]}>('cm_delete_annotation',{p_campaign,p_fiche,p_id,p_expected_version})).annotations;},
   };
 }

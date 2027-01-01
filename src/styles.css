@@ -4,6 +4,7 @@
 @import "./styles/organigrammes.css";
 @import "./styles/tableaux.css";
 @import "./styles/carte.css";
+@import "./styles/wiki.css";
 .structured-content-plain{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9;margin:0 0 20px}
 .structured-heading{font-family:'Segoe UI',Arial,sans-serif;font-weight:600;line-height:1.4;margin:18px 0 12px}
 .structured-list{padding-left:24px;margin:12px 0 20px;line-height:1.8;overflow-wrap:anywhere}

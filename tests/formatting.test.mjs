@@ -22,7 +22,7 @@ const componentJS = ts.transpileModule(componentSource, {
 const nodeRequire = createRequire(import.meta.url);
 const module = {exports:{}};
 new Function('require', 'module', 'exports', componentJS)(name => ({
-  '../lib/formatting':formatting, '../lib/organigrammes':diagrams, '../lib/tableaux':tables,
+  '../lib/formatting':formatting, '../lib/organigrammes':diagrams, '../lib/tableaux':tables, './WikiLinks':{LinkedText:({text}) => text},
 })[name] ?? nodeRequire(name), module, module.exports);
 const StructuredContent = module.exports.default;
 const render = text => renderToStaticMarkup(React.createElement(StructuredContent, {text}));

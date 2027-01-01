@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowLeft, BookOpen, Box, ChevronDown, ChevronUp, Eye, LogOut, MapPin, MessageSquare,
-  Feather, Hourglass, Pencil, Plus, RefreshCw, Save, Search, Shield, Sparkles, Trash2, Undo2, UserCheck, Users, X,
+  Feather, Home, Hourglass, Link as LinkIcon, Pencil, Plus, RefreshCw, Save, Search, Shield, Sparkles, Trash2, Undo2, UserCheck, Users, X,
 } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
 import type { CompendiumApi } from './api';
@@ -12,6 +12,10 @@ import carteLieux from './lib/carte-lieux.json';
 import { buildIndex, onPlayerMap, playerMap, pointId, withPoints, type MapData, type MapTarget } from './lib/carte';
 import CarteView from './components/CarteView';
 import { DistrictPanel, PlaceLinks, PlaceWithoutFiche, WalkButton, WhereToFind } from './components/CartePanels';
+import WikiHome, { FicheRows, Thumb } from './components/WikiHome';
+import { LinkedText, WikiLinks } from './components/WikiLinks';
+import TextRevision from './components/TextRevision';
+import { buildWikiIndex, ficheHash, ficheIdFromHash, joinNoteKind, noteKinds, relatedFiches, searchFiches, splitNoteKind, type NoteKind } from './lib/wiki';
 import { GMText, LevelChoice, PeopleRoster, RevealControls, type RevealPatch } from './components/Devoilement';
 import { levelHelp, levelLabels, levelOf, levelPatch, meetPatch, revealFields, shownName } from './lib/devoilement';
 import FicheImage from './components/FicheImage';
@@ -61,16 +65,20 @@ const asDraft = (fiche: Fiche): FicheDraft => ({
   ...revealFields(fiche),
 });
 
-const searchable = (value: string) => value.normalize('NFD')
-  .replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('fr');
-
 const message = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback;
+
+function NoteText({ body, links }: { body: string; links: Parameters<typeof WikiLinks>[0]['value'] }) {
+  const { kind, text } = splitNoteKind(body);
+  return <WikiLinks value={links}>{kind && <span className="note-kind">{kind}</span>}<StructuredContent text={text} /></WikiLinks>;
+}
 
 export default function Compendium({
   api, userName, isGM, campaignName, onSignOut, onLeaveCampaign, footerActions, refreshRevision = 0,
 }: CompendiumProps) {
-  const [view, setView] = useState<'carte' | 'fiches'>('carte');
+  const [view, setView] = useState<'accueil' | 'carte' | 'fiches'>('accueil');
+  // La maquette 3D est lourde : elle ne se charge qu'à sa première ouverture.
+  const [mapOpened, setMapOpened] = useState(false);
   const [mapTarget, setMapTarget] = useState<MapTarget | null>(null);
   // Choix d'une maison sur la maquette, pour un nouveau lieu ou une fiche existante.
   const [placing, setPlacing] = useState<{ fiche: Fiche | null } | null>(null);
@@ -91,6 +99,7 @@ export default function Compendium({
   const [base, setBase] = useState<Fiche | null>(null);
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [annotationBody, setAnnotationBody] = useState('');
+  const [noteKind, setNoteKind] = useState<NoteKind | null>(null);
   const [editingAnnotation, setEditingAnnotation] = useState<Annotation | null>(null);
   const [ficheFiles,setFicheFiles] = useState<Attachment[]>([]);
   const [noteFiles,setNoteFiles] = useState<Attachment[]>([]);
@@ -121,6 +130,7 @@ export default function Compendium({
   const noteFicheId = useRef<string | null>(null);
   const apiRef = useRef(api);
   const pageArea = useRef<HTMLDivElement>(null);
+  const notesArea = useRef<HTMLElement>(null);
   const ficheList = useRef<HTMLElement>(null);
   const lastRefreshRevision = useRef(refreshRevision);
   const sectionTabs = useRef<HTMLDivElement>(null);
@@ -128,13 +138,16 @@ export default function Compendium({
 
   const playerView = !isGM || preview;
   const collection = fiches.filter(fiche => fiche.type === type && !!fiche.deletedAt === trash && (!playerView || fiche.published));
-  const search = searchable(query.trim());
-  const rows = search ? collection.filter(fiche => searchable(
-    `${fiche.name} ${fiche.subtitle} ${fiche.location}`,
-  ).includes(search)) : collection;
+  const shared = useMemo(() => trash ? [] : fiches.filter(fiche => !fiche.deletedAt && (!playerView || fiche.published)), [fiches, playerView, trash]);
+  const wikiIndex = useMemo(() => buildWikiIndex(shared), [shared]);
+  const search = query.trim();
+  const rows = search ? searchFiches(collection, search) : collection;
+  const elsewhere = search && !trash ? searchFiches(shared.filter(fiche => fiche.type !== type), search).slice(0, 8) : [];
   // Filtering the list never moves the fiche to which an unsaved note belongs.
   const onMap = view === 'carte';
-  const selected = id ? collection.find(fiche => fiche.id === id) ?? null : onMap ? null : collection[0] ?? null;
+  const onHome = view === 'accueil';
+  const selected = onHome ? null : id ? collection.find(fiche => fiche.id === id) ?? null : onMap ? null : collection[0] ?? null;
+  const related = useMemo(() => selected && !trash ? relatedFiches(selected, shared, wikiIndex) : [], [selected, shared, wikiIndex, trash]);
   // Fiches reçues avec leurs réglages : supabase/devoilement.sql est installé.
   const revealReady = fiches.some(fiche => fiche.reveal !== undefined);
   const pointReady = fiches.some(fiche => fiche.mapPoint !== undefined);
@@ -148,7 +161,7 @@ export default function Compendium({
   const gmView = isGM && !preview;
   const dirty = (!!draft && JSON.stringify(draft) !== JSON.stringify(base ? asDraft(base) : firstDraft.current))
     || (!!draft && JSON.stringify(ficheFiles.map(file=>file.id)) !== JSON.stringify((base?.attachments??[]).map(file=>file.id)))
-    || annotationBody !== (editingAnnotation?.body ?? '')
+    || joinNoteKind(noteKind, annotationBody) !== (editingAnnotation?.body ?? '')
     || JSON.stringify(noteFiles.map(file=>file.id)) !== JSON.stringify((editingAnnotation?.attachments??[]).map(file=>file.id));
   const busy = saving || noteSaving || noteDeleting || leaving || moving || fileUploading;
   const state = useRef({ dirty, busy, selected, revealReady });
@@ -203,6 +216,32 @@ export default function Compendium({
   }, [reload]);
 
   useEffect(() => { if (!id && selected) setId(selected.id); }, [id, selected?.id]);
+  useEffect(() => { if (onMap) setMapOpened(true); }, [onMap]);
+
+  // Chaque fiche a son adresse : elle se partage, et le bouton Précédent du navigateur fonctionne.
+  const linkOpened = useRef(false);
+  const openLink = useRef<(hash: string) => void>(() => {});
+  openLink.current = hash => {
+    const target = ficheIdFromHash(hash), fiche = target ? shared.find(item => item.id === target) : undefined;
+    if (fiche) { if (fiche.id !== selected?.id) openFiche(fiche); }
+    else if (target) toast.error('Cette fiche n’est pas disponible.');
+    else goHome();
+  };
+  useEffect(() => {
+    if (linkOpened.current || loading || !fiches.length) return;
+    linkOpened.current = true;
+    if (ficheIdFromHash(location.hash)) openLink.current(location.hash);
+  }, [loading, fiches.length]);
+  useEffect(() => {
+    if (!linkOpened.current) return;
+    const hash = selected && !trash ? ficheHash(selected.id) : '';
+    if (location.hash !== hash) history.pushState(null, '', hash || location.pathname + location.search);
+  }, [selected?.id, trash, view]);
+  useEffect(() => {
+    const travel = () => openLink.current(location.hash);
+    window.addEventListener('popstate', travel);
+    return () => window.removeEventListener('popstate', travel);
+  }, []);
 
   // A new selection starts at the top of its fiche without moving the list.
   useEffect(() => { if (pageArea.current) pageArea.current.scrollTop = 0; }, [selected?.id, type, trash, !!draft]);
@@ -214,7 +253,7 @@ export default function Compendium({
     const listBox = list.getBoundingClientRect(), activeBox = active.getBoundingClientRect();
     if (activeBox.left < listBox.left) list.scrollLeft += activeBox.left - listBox.left;
     else if (activeBox.right > listBox.right) list.scrollLeft += activeBox.right - listBox.right;
-  }, [type]);
+  }, [type, view]);
   useEffect(() => {
     const list = ficheList.current;
     if (listCollapsed && list?.contains(document.activeElement)
@@ -223,14 +262,13 @@ export default function Compendium({
     }
   }, [listCollapsed, selected?.id]);
   useEffect(() => {
-    if (listCollapsed) return;
     const list = ficheList.current;
     const active = list?.querySelector<HTMLElement>('[aria-current="true"]');
-    if (!list || !active) return;
+    if (!list || !active || !list.offsetParent) return;
     const listBox = list.getBoundingClientRect(), activeBox = active.getBoundingClientRect();
     if (activeBox.top < listBox.top) list.scrollTop += activeBox.top - listBox.top;
     else if (activeBox.bottom > listBox.bottom) list.scrollTop += activeBox.bottom - listBox.bottom;
-  }, [listCollapsed]);
+  }, [listCollapsed, selected?.id]);
   useEffect(() => {
     if (noteDeleteError && !noteDeleting) noteDeleteConfirm.current?.focus({ preventScroll: true });
   }, [noteDeleteError, noteDeleting]);
@@ -346,6 +384,7 @@ export default function Compendium({
     if(discardFiles)discardPending(noteFiles,editingAnnotation?.attachments??[]);
     setNoteFiles([]);
     setAnnotationBody('');
+    setNoteKind(null);
     setEditingAnnotation(null);
     setNoteError('');
     noteFicheId.current = null;
@@ -357,6 +396,23 @@ export default function Compendium({
     setDraft(null);
     setBase(null);
     setSaveError('');
+  }
+
+  function goHome() {
+    guard(() => {
+      if (trash) setLoading(true);
+      setView('accueil'); setTrash(false); setPlacing(null); setRoster(false); setMapTarget(null); setId(null); setQuery(''); closeEditor(); resetNote();
+    });
+  }
+
+  function copyLink(fiche: Fiche) {
+    void navigator.clipboard.writeText(`${location.origin}${location.pathname}${ficheHash(fiche.id)}`)
+      .then(() => toast.success('Lien copié. Il s’ouvre pour les membres de la campagne.'), () => toast.error('Copie impossible. L’adresse de la page est celle de la fiche.'));
+  }
+
+  function writeNote() {
+    notesArea.current?.scrollIntoView({ block: 'start' });
+    document.getElementById('annotation-body')?.focus({ preventScroll: true });
   }
 
   function closePanel() {
@@ -377,7 +433,8 @@ export default function Compendium({
   function openFiche(fiche: Fiche) {
     guard(() => {
       const link = mapIndex.people.find(item => item.fiche.id === fiche.id);
-      setType(fiche.type); setId(fiche.id); setPlacing(null); setRoster(false); setQuery(''); closeEditor(); resetNote();
+      if (!onMap) setView('fiches');
+      setListCollapsed(true); setType(fiche.type); setId(fiche.id); setPlacing(null); setRoster(false); setQuery(''); closeEditor(); resetNote();
       if (onMap && link && !link.places.includes(mapTarget?.id ?? '')) {
         if (link.places.length) setMapTarget({ kind: 'place', id: link.places[0] });
         else if (link.districts.length && !(mapTarget?.kind === 'zone' && link.districts.includes(mapTarget.id))) {
@@ -512,7 +569,7 @@ export default function Compendium({
     setNoteError('');
     try {
       const result = await currentApi.saveAnnotation({
-        ficheId, id: editingAnnotation?.id, body: annotationBody, version: editingAnnotation?.version,
+        ficheId, id: editingAnnotation?.id, body: joinNoteKind(noteKind, annotationBody), version: editingAnnotation?.version,
         attachmentIds:noteFiles.length||editingAnnotation?.attachments?.length?noteFiles.map(file=>file.id):undefined,
       });
       if (!mounted.current || lifecycle.current !== generation || apiRef.current !== currentApi) return;
@@ -521,7 +578,7 @@ export default function Compendium({
       setFiches(previous => previous.map(fiche => fiche.id === ficheId
         ? { ...fiche, annotationCount: result.length } : fiche));
       resetNote(false);
-      toast.success('Votre annotation est enregistrée.');
+      toast.success('Votre note est enregistrée.');
     } catch (cause) {
       if (mounted.current && lifecycle.current === generation && apiRef.current === currentApi) {
         setNoteError(message(cause, 'Enregistrement impossible. Votre texte est conservé.'));
@@ -593,18 +650,16 @@ export default function Compendium({
   const category = loreCategories[type];
   const editorCategory = loreCategories[draft?.type ?? type];
   const Icon = categoryIcons[type];
+  const wikiLinks = { index: wikiIndex, ownId: selected?.id, open: openFiche };
   const EditorIcon = categoryIcons[draft?.type ?? type];
 
-  return <div className={`notebook-shell${onMap ? ' carte-mode' : ''}`}>
+  return <div className={`notebook-shell${onMap ? ' carte-mode' : onHome ? ' home-mode' : ''}`}>
     <Toaster richColors />
     <header className="topbar">
-      {onLeaveCampaign ? <button className="brand" onClick={() => guard(onLeaveCampaign)} disabled={busy} aria-label="Compendium Memoriae, choisir une campagne">
+      <button className="brand" onClick={goHome} disabled={busy} aria-label="Compendium Memoriae, accueil du wiki">
         <span className="brand-mark"><BookOpen size={24} /></span>
         <span>COMPENDIUM<span className="brand-sub">MEMORIAE</span></span>
-      </button> : <div className="brand">
-        <span className="brand-mark"><BookOpen size={24} /></span>
-        <span>COMPENDIUM<span className="brand-sub">MEMORIAE</span></span>
-      </div>}
+      </button>
       <div className="campaign-identity"><span>{campaignName}</span><small>{isGM ? 'Espace MJ' : 'Espace joueurs'}</small></div>
       <div className="user"><span className="avatar">{userName.charAt(0).toUpperCase()}</span><span className="user-name">{userName}</span></div>
       <nav className="account-actions" aria-label="Compte et campagne">
@@ -614,7 +669,7 @@ export default function Compendium({
     </header>
     <main className="workspace">
       <div className="workspace-heading">
-        <div><div className="eyebrow">LORE DE LA CAMPAGNE · {campaignName}</div><h1>{trash ? 'La corbeille du MJ.' : onMap ? 'Valombre.' : 'Les fiches de votre aventure.'}</h1>
+        <div><div className="eyebrow">LORE DE LA CAMPAGNE · {campaignName}</div><h1>{trash ? 'La corbeille du MJ.' : onMap ? 'Valombre.' : onHome ? `Le wiki de ${campaignName}` : category.pageTitle}</h1>
           <p>{trash ? 'Restaurez une fiche supprimée : elle reviendra en brouillon avec ses annotations et son image.' : gmView ? 'Dévoilez ce que les personnages connaissent. Les joueurs ajoutent leurs notes.' : 'Retrouvez vos découvertes et annotez les fiches ensemble.'}</p>
         </div>
         <div className="fiche-top-actions">
@@ -622,12 +677,14 @@ export default function Compendium({
             setPreview(value === true); setPlacing(null); setRoster(false); setMapTarget(null); setTrash(false); closeEditor(); setId(null); resetNote(); setLoading(true);
           })} /><Eye size={16} />Vue joueurs</label>}
           {gmView && !trash && <button className="secondary" aria-pressed={roster && onMap} disabled={busy} onClick={() => guard(() => {setView('carte'); setType('place'); setMapTarget(null); setId(null); setQuery(''); closeEditor(); resetNote(); setPlacing(null); setRoster(true);})}><UserCheck size={17}/>PNJ rencontrés</button>}
-          {gmView && !onMap && <button className="secondary" onClick={() => guard(() => {setTrash(!trash); setPlacing(null); setRoster(false); setView('fiches'); setMapTarget(null); setId(null); setQuery(''); closeEditor(); resetNote(); setLoading(true);})} disabled={busy}>{trash ? <ArrowLeft size={17}/> : <Trash2 size={17}/>} {trash ? 'Fiches actives' : 'Corbeille'}</button>}
+          {gmView && onHome && <TextRevision api={api} fiches={fiches} asDraft={asDraft} disabled={busy || loading} onDone={() => void reload()} />}
+          {gmView && !onMap && !onHome && <button className="secondary" onClick={() => guard(() => {setTrash(!trash); setPlacing(null); setRoster(false); setView('fiches'); setMapTarget(null); setId(null); setQuery(''); closeEditor(); resetNote(); setLoading(true);})} disabled={busy}>{trash ? <ArrowLeft size={17}/> : <Trash2 size={17}/>} {trash ? 'Fiches actives' : 'Corbeille'}</button>}
           {gmView && !trash && onMap && <button className="primary" onClick={() => placing ? closePanel() : choosePlace(null)} disabled={busy}>{placing ? <X size={18} /> : <MapPin size={18} />}{placing ? 'Annuler' : 'Placer un lieu'}</button>}
-          {gmView && !trash && !onMap && <button className="primary" onClick={() => start()} disabled={busy} aria-label={category.createLabel}><Plus size={18} /><span className="desktop-action-label">{category.newLabel}</span><span className="mobile-action-label">Nouveau</span></button>}
+          {gmView && !trash && !onMap && !onHome && <button className="primary" onClick={() => start()} disabled={busy} aria-label={category.createLabel}><Plus size={18} /><span className="desktop-action-label">{category.newLabel}</span><span className="mobile-action-label">Nouveau</span></button>}
         </div>
       </div>
-      <Tabs value={onMap ? 'carte' : type} onValueChange={value => guard(() => {
+      <Tabs value={onMap ? 'carte' : onHome ? 'accueil' : type} onValueChange={value => guard(() => {
+        if (value === 'accueil') { goHome(); return; }
         if (value === 'carte') {
           setView('carte'); setTrash(false); setPlacing(null); setRoster(false); setType('place'); setId(null); setMapTarget(null); setQuery(''); closeEditor(); resetNote();
           if (trash) setLoading(true);
@@ -637,15 +694,18 @@ export default function Compendium({
         setView('fiches'); setPlacing(null); setRoster(false); setMapTarget(null); setType(value); setId(null); setQuery(''); closeEditor(); resetNote();
       })}>
         <TabsList ref={sectionTabs} variant="line" className="section-tabs" aria-label="Catégories du lore">
+          <TabsTrigger value="accueil" className="section-tab" disabled={busy}><Home size={18} />Accueil</TabsTrigger>
           <TabsTrigger value="carte" className="section-tab" disabled={busy}><Box size={18} />Carte</TabsTrigger>
-          {ficheTypes.map(ficheType => {
+          {ficheTypes.filter(ficheType => gmView || trash || ficheType === type || shared.some(fiche => fiche.type === ficheType)).map(ficheType => {
             const TabIcon = categoryIcons[ficheType];
             return <TabsTrigger key={ficheType} value={ficheType} className="section-tab" disabled={busy}><TabIcon size={18} />{loreCategories[ficheType].label}<span className="tab-count">{fiches.filter(fiche => fiche.type === ficheType && !!fiche.deletedAt === trash && (!playerView || fiche.published)).length}</span></TabsTrigger>;
           })}
         </TabsList>
       </Tabs>
-      <div className={`fiche-grid${listCollapsed ? ' mobile-list-collapsed' : ''}${panelOpen ? ' carte-open' : ''}`}>
-        <CarteView map={shownMap} index={mapIndex} limited={playerView || loading && !fiches.length} target={mapTarget} visible={onMap} walk={walk} placing={!!placing && onMap} onHouse={placeHouse} onTarget={openTarget} onPerson={openPerson} />
+      {onHome ? <WikiHome fiches={shared} icons={categoryIcons} loading={loading} disabled={busy} isGM={gmView} campaignName={campaignName} query={query} onQuery={setQuery} onOpen={openFiche}
+        onCategory={value => guard(() => { setView('fiches'); setType(value); setId(null); setQuery(''); setListCollapsed(false); })} onMap={() => guard(() => { setView('carte'); setType('place'); setId(null); setQuery(''); })} /> : null}
+      <div hidden={onHome} className={`fiche-grid${listCollapsed ? ' mobile-list-collapsed' : ''}${panelOpen ? ' carte-open' : ''}`}>
+        {(mapOpened || onMap) && <CarteView map={shownMap} index={mapIndex} limited={playerView || loading && !fiches.length} target={mapTarget} visible={onMap} walk={walk} placing={!!placing && onMap} onHouse={placeHouse} onTarget={openTarget} onPerson={openPerson} />}
         <aside className="collection fiche-collection">
           <button type="button" className="mobile-list-toggle" aria-expanded={!listCollapsed} aria-controls="compendium-fiche-list" onClick={() => setListCollapsed(value => !value)}><Icon size={16}/><span>{listCollapsed ? 'Choisir une fiche' : 'Réduire la liste'}</span>{listCollapsed ? <ChevronDown size={17}/> : <ChevronUp size={17}/>}</button>
           <div className="collection-controls">
@@ -661,13 +721,14 @@ export default function Compendium({
             <button key={fiche.id} className={`fiche-link ${selected?.id === fiche.id && !draft ? 'active' : ''}`} aria-current={selected?.id === fiche.id && !draft ? 'true' : undefined} disabled={busy} onClick={() => guard(() => {
               setId(fiche.id); setListCollapsed(true); closeEditor(); resetNote();
             })}>
-              <span className="fiche-mini-icon"><Icon size={19} /></span>
+              <Thumb fiche={fiche} icon={categoryIcons[fiche.type]} />
               <span className="fiche-link-text"><span className="entry-title">{fiche.name}</span>
                 {fiche.subtitle && <span className="fiche-subtitle">{fiche.subtitle}</span>}
-                <span className="fiche-list-meta">{(trash || gmView && levelOf(fiche) !== 'full') && <span className="draft-badge">{trash ? 'Dans la corbeille' : levelLabels[levelOf(fiche)]}</span>}<MessageSquare size={12} />{fiche.annotationCount} {fiche.annotationCount > 1 ? 'annotations' : 'annotation'}</span>
+                <span className="fiche-list-meta">{(trash || gmView && levelOf(fiche) !== 'full') && <span className="draft-badge">{trash ? 'Dans la corbeille' : levelLabels[levelOf(fiche)]}</span>}{fiche.annotationCount > 0 && <><MessageSquare size={12} />{fiche.annotationCount} {fiche.annotationCount > 1 ? 'notes' : 'note'}</>}</span>
               </span>
             </button>,
           )}</nav> : <p className="collection-hint">{search ? 'Aucune fiche ne correspond à cette recherche.' : trash ? 'La corbeille est vide pour cette catégorie.' : gmView ? 'Ajoutez une fiche, puis rendez-la visible quand le groupe la découvre.' : 'Les fiches publiées par le MJ apparaîtront ici.'}</p>}
+          {elsewhere.length > 0 && !loading && <section className="elsewhere" aria-label="Résultats dans les autres rubriques"><h3>Dans les autres rubriques</h3><FicheRows fiches={elsewhere} icons={categoryIcons} open={openFiche} disabled={busy} isGM={gmView} summary={false} /></section>}
         </aside>
         <div className="page-area" ref={pageArea} role="region" aria-label={`Fiche : ${editorCategory.label}`} tabIndex={0}>
           {onMap && !draft && <div className="carte-panel-bar">{selected && mapTarget && selected.id !== mapIndex.ficheByPlace.get(mapTarget.id)?.id && <button type="button" className="carte-link" disabled={busy} onClick={() => openTarget(mapTarget)}><ArrowLeft size={15} />{mapPlace?.name ?? mapData.districts.find(zone => zone.id === mapTarget.id)?.name}</button>}<button type="button" className="icon-button carte-close" aria-label="Fermer la fiche" disabled={busy} onClick={closePanel}><X size={18} /></button></div>}
@@ -716,30 +777,34 @@ export default function Compendium({
             </form>
           </article> : selected ? <>
             <article className="journal-page fiche-reader">
-              <div className="page-topline"><span><Icon size={15} />{category.singular.toLocaleUpperCase('fr')} · FICHE DU MJ</span>{(trash || gmView) && <span className={selected.published ? 'published-badge' : 'draft-badge'}>{trash ? 'Dans la corbeille' : levelLabels[levelOf(selected)]}</span>}</div>
-              <div className="fiche-identity"><div className="fiche-large-icon"><Icon size={34} /></div><div>{selected.subtitle && <div className="fiche-role">{selected.subtitle}</div>}<h2>{selected.name}</h2>{selected.location && <div className="fiche-location"><MapPin size={15} />{selected.location}</div>}</div></div>
-              {selected.summary && (gmView ? <div className="fiche-summary"><GMText text={selected.summary} /></div> : <p className="fiche-summary">{selected.summary}</p>)}
-              {!gmView && selected.reveal === 'glimpse' && <p className="fiche-summary">Vous n’en savez pas plus pour le moment.</p>}
+              <div className="page-topline"><span><Icon size={15} />{category.label.toLocaleUpperCase('fr')}</span>{!trash && <div className="wiki-actions"><button type="button" className="wiki-action" onClick={() => copyLink(selected)}><LinkIcon size={15} />Copier le lien</button><button type="button" className="wiki-action" onClick={writeNote}><MessageSquare size={15} />{annotations.length ? `Notes (${annotations.length})` : 'Ajouter une note'}</button></div>}{(trash || gmView) && <span className={selected.published ? 'published-badge' : 'draft-badge'}>{trash ? 'Dans la corbeille' : levelLabels[levelOf(selected)]}</span>}</div>
+              <div className="fiche-identity"><div>{selected.subtitle && <div className="fiche-role">{selected.subtitle}</div>}<h2>{selected.name}</h2>{selected.location && <div className="fiche-location"><MapPin size={15} />{selected.location}</div>}</div></div>
+              <WikiLinks value={wikiLinks}><div className="wiki-body">
               {selected.imagePath && !trash && <FicheImage key={selected.imagePath} path={selected.imagePath} name={selected.name} load={api.loadImage}/>}
+              {selected.summary && (gmView ? <div className="fiche-summary"><GMText text={selected.summary} /></div> : <p className="fiche-summary"><LinkedText text={selected.summary} /></p>)}
+              {!gmView && selected.reveal === 'glimpse' && <p className="fiche-summary">Vous n’en savez pas plus pour le moment.</p>}
+              {selected.description && <div className="revealed">{gmView ? <GMText text={selected.description} /> : <StructuredContent text={selected.description} />}</div>}
+              </div></WikiLinks>
               {!trash && selectedPlace && <PlaceLinks place={selectedPlace} {...mapNav} />}
               {!trash && !selectedPlace && <WhereToFind fiche={selected} {...mapNav} />}
-              {selected.description && <div className="revealed"><h3>{gmView ? 'Texte de la fiche' : 'Ce que vous savez'}</h3>{gmView ? <GMText text={selected.description} /> : <StructuredContent text={selected.description} />}</div>}
               {!trash&&<AttachmentList files={selected.attachments??[]} load={api.loadAttachment}/>}
               {!trash && selectedPlace && <div className="carte-actions">{!onMap && <button type="button" className="secondary" disabled={busy} onClick={() => openTarget({ kind: 'place', id: selectedPlace.id })}><MapPin size={16} />Voir sur la carte</button>}{onMap && <WalkButton onClick={() => goWalk(selectedPlace.id)} />}</div>}
+              {related.length > 0 && <section className="carte-section"><h3>Voir aussi</h3><div className="wiki-related">{related.map(fiche => { const RelatedIcon = categoryIcons[fiche.type]; return <button key={fiche.id} type="button" disabled={busy} onClick={() => openFiche(fiche)}><RelatedIcon size={15} />{fiche.name}</button>; })}</div></section>}
               {!trash && gmView && <RevealControls fiche={selected} index={mapIndex} map={fullMap} disabled={busy || dirty} onPlace={pointReady ? () => choosePlace(selected) : undefined} onPatch={patch => void patchFiche(selected, patch)} />}
               <div className="fiche-official-footer"><span>{trash ? 'Fiche supprimée le' : 'Fiche mise à jour le'} {stamp(selected.deletedAt || selected.updatedAt)}</span>{gmView && <div className="fiche-management">{trash ? <button className="secondary" disabled={busy} onClick={() => void moveFiche(selected, true)}><Undo2 size={15}/>{moving ? 'Restauration…' : 'Restaurer en brouillon'}</button> : <><button className="secondary" onClick={edit} disabled={busy}><Pencil size={15} />Modifier la fiche</button><button className="secondary danger" disabled={busy} onClick={() => guard(() => {setDeleteError(''); setDeleteTarget(selected);})}><Trash2 size={15}/>Supprimer</button></>}</div>}</div>
             </article>
-            {!trash && <section className="annotations" aria-label="Annotations des joueurs">
+            {!trash && <section className="annotations" ref={notesArea} aria-label="Notes du groupe">
               <div className="annotations-heading"><h2>Notes du groupe <span>({annotations.length})</span></h2></div>
-              {noteLoading ? <p className="annotation-help" role="status">Chargement des annotations…</p> : annotations.length ? <div className="annotation-list">{annotations.map(note =>
+              {noteLoading ? <p className="annotation-help" role="status">Chargement des notes…</p> : annotations.length ? <div className="annotation-list">{annotations.map(note =>
                 <article key={note.id} className={`annotation${note.deletedAt ? ' annotation-deleted' : ''}`}><header><div className="annotation-author"><strong>{note.author}</strong><time dateTime={note.deletedAt || note.updatedAt} title={`${note.deletedAt ? 'Supprimé le ' : note.updatedAt !== note.createdAt ? 'Modifiée le ' : ''}${stamp(note.deletedAt || note.updatedAt)}`} aria-label={`${note.deletedAt ? 'Supprimé le ' : note.updatedAt !== note.createdAt ? 'Modifiée le ' : ''}${stamp(note.deletedAt || note.updatedAt)}`}>{noteDate(note.deletedAt || note.updatedAt)}</time></div><div className="annotation-tools">{note.canEdit && !note.deletedAt && <button className="icon-button" aria-label={`Modifier votre annotation du ${stamp(note.updatedAt)}`} onClick={() => guard(() => {
-                  discardPending(noteFiles,editingAnnotation?.attachments??[]); noteFicheId.current = note.ficheId; setEditingAnnotation(note); setAnnotationBody(note.body); setNoteFiles(note.attachments??[]); setNoteError('');
-                })} disabled={busy}><Pencil size={15} /></button>}{note.canDelete && !note.deletedAt && <button className="icon-button danger" aria-label={`Supprimer votre annotation du ${stamp(note.updatedAt)}`} disabled={busy} onClick={event => {noteDeleteTrigger.current = event.currentTarget; setNoteDeleteError(''); setNoteDeleteTarget(note);}}><Trash2 size={15}/></button>}</div></header>{note.deletedAt?<p>Message supprimé par l’utilisateur.</p>:<><StructuredContent text={note.body}/><AttachmentList files={note.attachments??[]} load={api.loadAttachment}/></>}</article>,
-              )}</div> : <p className="annotation-empty">Aucune annotation pour le moment.</p>}
+                  discardPending(noteFiles,editingAnnotation?.attachments??[]); noteFicheId.current = note.ficheId; setEditingAnnotation(note); const parts = splitNoteKind(note.body); setAnnotationBody(parts.text); setNoteKind(parts.kind); setNoteFiles(note.attachments??[]); setNoteError('');
+                })} disabled={busy}><Pencil size={15} /></button>}{note.canDelete && !note.deletedAt && <button className="icon-button danger" aria-label={`Supprimer votre annotation du ${stamp(note.updatedAt)}`} disabled={busy} onClick={event => {noteDeleteTrigger.current = event.currentTarget; setNoteDeleteError(''); setNoteDeleteTarget(note);}}><Trash2 size={15}/></button>}</div></header>{note.deletedAt?<p>Message supprimé par l’utilisateur.</p>:<><NoteText body={note.body} links={wikiLinks}/><AttachmentList files={note.attachments??[]} load={api.loadAttachment}/></>}</article>,
+              )}</div> : <p className="annotation-empty">Rien pour le moment. Notez ici ce que votre personnage a vu, entendu ou supposé : tout le groupe pourra le lire.</p>}
               <form className="annotation-form" onSubmit={event => { event.preventDefault(); void saveNote(); }}>
-                <RichTextEditor id="annotation-body" label={editingAnnotation?'Modifier votre annotation':'Ajouter une annotation'} value={annotationBody} onChange={text=>{noteFicheId.current=selected.id;setAnnotationBody(text);}} disabled={busy} onFiles={api.uploadAttachment?files=>uploadFiles(files,'annotation'):undefined} attachmentSlot={<><AttachmentList files={noteFiles} load={api.loadAttachment} onRemove={file=>removeFile(file,'annotation')} disabled={busy}/>{fileUploading&&<p className="attachment-status" role="status">Dépôt du fichier…</p>}</>}/>
+                <div className="note-kinds" role="group" aria-label="Nature de la note">{[null, ...noteKinds].map(kind => <button key={kind ?? 'info'} type="button" aria-pressed={noteKind === kind} disabled={busy} onClick={() => setNoteKind(kind)}>{kind ?? 'Information'}</button>)}</div>
+                <RichTextEditor id="annotation-body" maxLength={5980} label={editingAnnotation?'Modifier votre note':'Ajouter une note'} value={annotationBody} onChange={text=>{noteFicheId.current=selected.id;setAnnotationBody(text);}} disabled={busy} onFiles={api.uploadAttachment?files=>uploadFiles(files,'annotation'):undefined} attachmentSlot={<><AttachmentList files={noteFiles} load={api.loadAttachment} onRemove={file=>removeFile(file,'annotation')} disabled={busy}/>{fileUploading&&<p className="attachment-status" role="status">Dépôt du fichier…</p>}</>}/>
                 {noteError && <p className="save-error" role="alert">{noteError}</p>}
-                <div className="annotation-actions"><div>{(editingAnnotation||annotationBody||noteFiles.length>0) && <button type="button" className="secondary" onClick={() => guard(resetNote)} disabled={busy}>Annuler</button>}<button type="submit" className="primary" disabled={!annotationBody.trim() || busy}>{noteSaving ? 'Enregistrement…' : editingAnnotation ? 'Enregistrer' : 'Ajouter'}</button></div></div>
+                <div className="annotation-actions"><div>{(editingAnnotation||annotationBody||noteFiles.length>0) && <button type="button" className="secondary" onClick={() => guard(resetNote)} disabled={busy}>Annuler</button>}<button type="submit" className="primary" disabled={!annotationBody.trim() || busy}>{noteSaving ? 'Enregistrement…' : editingAnnotation ? 'Enregistrer' : 'Ajouter la note'}</button></div></div>
               </form>
             </section>}
           </> : onMap ? (mapPlace ? <PlaceWithoutFiche place={mapPlace} isGM={gmView} onWalk={() => goWalk(mapPlace.id)} onCreate={() => start({ ...(revealReady ? { mapPlace: mapPlace.id } : {}), type: 'place', name: mapPlace.name, location: mapData.districts.find(zone => zone.id === mapPlace.district)?.name ?? '', summary: mapPlace.text.slice(0, 300) })} {...mapNav} />

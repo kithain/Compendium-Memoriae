@@ -30,7 +30,7 @@ export const loreCategories = {
   },
   npc: {
     label: 'PNJ', singular: 'PNJ', createLabel: 'Créer une fiche de PNJ', newLabel: 'Nouveau PNJ',
-    collectionTitle: 'Les personnages rencontrés', searchPlaceholder: 'Rechercher un personnage…', namePlaceholder: 'Le nom du personnage…',
+    collectionTitle: 'Les personnages connus', searchPlaceholder: 'Rechercher un personnage…', namePlaceholder: 'Le nom du personnage…',
     subtitleLabel: 'Rôle connu', subtitlePlaceholder: 'Herboriste, garde, marchande…',
     locationLabel: 'Lieu connu', locationPlaceholder: 'Ce que les personnages connaissent…',
     summaryPlaceholder: 'Deux ou trois phrases pour reconnaître le personnage.',

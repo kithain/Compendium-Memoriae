@@ -1,11 +1,12 @@
 import {parseStructuredContent, type OrganigrammeCallout} from '../lib/organigrammes';
 import {parseMarkdownTables} from '../lib/tableaux';
+import {LinkedText} from './WikiLinks';
 import {parseFormattingBlocks, parseInlineFormatting, type InlineFormattingNode} from '../lib/formatting';
 
 function InlineNodes({nodes}:{nodes:InlineFormattingNode[]}) {
   return <>{nodes.map((node, index) => {
     switch(node.kind) {
-      case 'text': return node.text;
+      case 'text': return <LinkedText key={index} text={node.text}/>;
       case 'code': return <code key={index}>{node.text}</code>;
       case 'strong': return <strong key={index}><InlineNodes nodes={node.children}/></strong>;
       case 'emphasis': return <em key={index}><InlineNodes nodes={node.children}/></em>;

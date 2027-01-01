@@ -127,6 +127,8 @@ export default function RichTextEditor({id, value, onChange, label='Texte', maxL
       lastValue.current = value;
       history.current = {values:[value], index:0};
       setDisplayedSource(value);
+      // La saisie ne change pas displayedSource : sans cela, un texte vidé resterait affiché.
+      setDisplayVersion(count => count + 1);
       setStatus('');
       refreshHistory(count => count + 1);
     }

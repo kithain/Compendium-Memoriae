@@ -12,6 +12,12 @@ En cas d’erreur pendant l’ouverture, **Réessayer** relance le chargement. *
 
 Le MJ voit les brouillons, crée et modifie les fiches, puis décide lesquelles publier. Les joueurs voient uniquement les fiches publiées et ajoutent leurs annotations. Chacun peut modifier ou supprimer ses propres annotations ; le texte officiel reste réservé au MJ. Les fiches et notes sont partagées entre les salons rattachés à la même campagne.
 
+L’**Accueil** est l’entrée du wiki : une recherche dans tous les textes, les rubriques, les fiches annotées par le groupe et les dernières mises à jour. Dans une fiche, les noms des autres fiches visibles deviennent des liens, et **Voir aussi** rassemble celles qui sont liées. **Copier le lien** donne l’adresse de la fiche ; elle s’ouvre seulement pour un membre de la campagne qui a le droit de la lire.
+
+Une note peut être une information, une **rumeur**, une **piste** ou une **question**. Cette nature est enregistrée au début du texte de la note, sans changement de la base.
+
+**Réviser les textes**, sur l’accueil du MJ, ouvre un fichier JSON de textes préparés (`format: "compendium-revision"`). Le MJ compare chaque fiche avec sa version en ligne, coche ce qu’il garde et choisit ce qu’il révèle. Une sauvegarde des fiches est téléchargée avant l’application. Ces fichiers contiennent des secrets de campagne : gardez-les dans `.private/`.
+
 L’onglet **Carte** ouvre la maquette 3D de Valombre. Un clic sur un bâtiment ouvre sa fiche, un clic sur une maison ordinaire ouvre son quartier. Les portraits montrent les PNJ rencontrés. **Descendre dans la rue** permet de marcher devant le bâtiment.
 
 Pour chaque fiche, le MJ choisit **Ce que voient les joueurs** :
